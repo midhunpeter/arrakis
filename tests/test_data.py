@@ -1,0 +1,49 @@
+import numpy as np
+import pandas as pd
+
+from cardamom.data import clean_auctions, weekly_series
+from tests.helpers import auction_rows
+
+COLS = ["date", "auctioneer", "lots", "qty_arrived", "qty_sold", "price_max", "price_min", "price_avg"]
+
+
+def test_clean_rules():
+    raw = auction_rows([
+        ("2026-01-05", "RNS SPICES", 10, 1000, 900, 3000, 0, 2500),     # min 0 -> NaN
+        ("2026-01-05", "RNS SPICES", 10, 1000, 900, 3000, 0, 2500),     # exact duplicate -> dropped
+        ("2026-01-06", "KOKO SPICES PRIVATE LIMITED", 5, 100, 500, 3000, 2000, 2600),  # sold > arrived -> capped
+        ("2026-01-07", "RNS SPICES", 5, 100, 0, 0, 0, 0),               # nothing sold -> invalid
+    ])
+    c = clean_auctions(raw)
+    assert len(c) == 3
+    assert c["price_min"].isna().sum() == 2 and (c.loc[c["price_min"].notna(), "price_min"] == 2000).all()
+    capped = c[c["auctioneer"] == "Koko Spices"].iloc[0]
+    assert capped["weight"] == 100 and capped["qty_inconsistent"]
+    assert c["valid"].tolist().count(False) == 1
+
+
+def _week(rows):
+    return weekly_series(clean_auctions(auction_rows(rows)), start="2026-01-05")
+
+
+def test_weekly_is_volume_weighted_and_flags_gaps():
+    rows = []
+    # weeks ending 11 Jan, 18 Jan (gap), 25 Jan, 1 Feb; last auction Sat 31 Jan -> final week complete
+    rows += [("2026-01-05", "A", 1, 100, 100, 0, 1, 1000), ("2026-01-07", "B", 1, 300, 300, 0, 1, 2000)]
+    rows += [("2026-01-19", "A", 1, 100, 100, 0, 1, 3000)]
+    rows += [("2026-01-26", "A", 1, 100, 100, 0, 1, 3000)]
+    rows += [("2026-01-31", "A", 1, 100, 100, 0, 1, 3000)]
+    w = _week(rows)
+    assert np.isclose(w["price"].iloc[0], (1000 * 100 + 2000 * 300) / 400)   # volume-weighted
+    assert w["imputed"].tolist() == [False, True, False, False]
+    p0, pgap, p2 = w["price"].iloc[0], w["price"].iloc[1], w["price"].iloc[2]
+    assert np.isclose(pgap, np.sqrt(p0 * p2))                    # log-linear interpolation
+    assert w.index.freqstr in (None, "W-SUN") and (w.index.day_of_week == 6).all()
+
+
+def test_partial_last_week_dropped():
+    rows = [("2026-01-05", "A", 1, 100, 100, 0, 1, 1000),
+            ("2026-01-12", "A", 1, 100, 100, 0, 1, 1100),
+            ("2026-01-19", "A", 1, 100, 100, 0, 1, 1200)]   # Monday; week ends Sun 25 Jan -> unfinished
+    w = _week(rows)
+    assert w.index[-1] == pd.Timestamp("2026-01-18")

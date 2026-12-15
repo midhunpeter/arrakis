@@ -1,0 +1,8 @@
+# NOT installed or tested in the sandbox where the prototype was written. Add per milestone.
+streamlit>=1.50      # dashboard (M3)
+plotly>=5            # charts (M3)
+statsforecast        # ETS / ARIMA / Theta (M5)
+lightgbm             # gradient boosting (M5)
+torch                # needed by Chronos (M5)
+chronos-forecasting  # Amazon Chronos-Bolt foundation model (M5)
+pandera              # data validation (M1)
