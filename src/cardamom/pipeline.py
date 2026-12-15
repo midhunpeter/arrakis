@@ -1,9 +1,10 @@
 """End-to-end pipeline:  raw export -> clean -> weekly series -> backtest -> forecast -> artifacts.
 
-    python -m cardamom.pipeline                # default models
-    python -m cardamom.pipeline --fast         # fewer backtest origins (~4x quicker)
-    python -m cardamom.pipeline --models naive ridge gbm chronos
+python -m cardamom.pipeline                # default models
+python -m cardamom.pipeline --fast         # fewer backtest origins (~4x quicker)
+python -m cardamom.pipeline --models naive ridge gbm chronos
 """
+
 from __future__ import annotations
 
 import argparse
@@ -12,12 +13,16 @@ import time
 from datetime import datetime, timezone
 
 from . import config
-from .backtest import forecast_table, metrics, rolling_backtest
 from .data import clean_auctions, daily_series, load_raw, weekly_series
+from .eval.backtest import rolling_backtest
+from .eval.intervals import forecast_table
+from .eval.metrics import metrics
 from .models import get_models
 
 
-def run(raw_path=config.RAW_FILE, model_names=None, step=config.BACKTEST_STEP, verbose=True):
+def run(
+    raw_path=config.RAW_FILE, model_names=None, step=config.BACKTEST_STEP, verbose=True
+):
     model_names = model_names or config.DEFAULT_MODELS
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     config.ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
@@ -30,11 +35,17 @@ def run(raw_path=config.RAW_FILE, model_names=None, step=config.BACKTEST_STEP, v
     daily.to_csv(config.PROCESSED_DIR / "daily.csv")
     weekly.to_csv(config.PROCESSED_DIR / "weekly.csv")
     if verbose:
-        print(f"data   : {len(raw):,} raw rows -> {len(clean):,} clean; weekly series {len(weekly)} weeks "
-              f"({weekly.index[0]:%Y-%m-%d} .. {weekly.index[-1]:%Y-%m-%d}), {int(weekly['imputed'].sum())} imputed")
+        print(
+            f"data   : {len(raw):,} raw rows -> {len(clean):,} clean; weekly series {len(weekly)} weeks "
+            f"({weekly.index[0]:%Y-%m-%d} .. {weekly.index[-1]:%Y-%m-%d}), {int(weekly['imputed'].sum())} imputed"
+        )
 
     models = get_models(model_names)
-    bar = (lambda k, n: print(f"\rbacktest: origin {k}/{n}", end="", flush=True)) if verbose else None
+    bar = (
+        (lambda k, n: print(f"\rbacktest: origin {k}/{n}", end="", flush=True))
+        if verbose
+        else None
+    )
     bt = rolling_backtest(weekly, models, step=step, progress=bar)
     if verbose:
         print()
@@ -62,10 +73,14 @@ def run(raw_path=config.RAW_FILE, model_names=None, step=config.BACKTEST_STEP, v
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--raw", default=str(config.RAW_FILE))
     ap.add_argument("--models", nargs="+", default=config.DEFAULT_MODELS)
-    ap.add_argument("--fast", action="store_true", help="backtest every 8 weeks instead of 4")
+    ap.add_argument(
+        "--fast", action="store_true", help="backtest every 8 weeks instead of 4"
+    )
     a = ap.parse_args()
     run(a.raw, a.models, step=8 if a.fast else config.BACKTEST_STEP)
 

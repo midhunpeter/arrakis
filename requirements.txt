@@ -1,5 +1,0 @@
-# Core (tested with Python 3.12, pandas 3.0, numpy 2.5, scikit-learn 1.9, openpyxl 3.1)
-pandas>=3.0
-numpy>=2.5
-scikit-learn>=1.9
-openpyxl>=3.1

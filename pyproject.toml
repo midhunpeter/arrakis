@@ -1,0 +1,34 @@
+[project]
+name = "cardamom"
+version = "0.1.0"
+description = "Small-cardamom auction price analytics and forecasting"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.5",
+    "openpyxl>=3.1",
+    "pandas>=3.0",
+    "scikit-learn>=1.9",
+]
+
+[project.optional-dependencies]
+validation = ["pandera"]
+dashboard = ["plotly>=5", "streamlit>=1.50"]
+model-bakeoff = ["lightgbm", "statsforecast"]
+chronos = ["chronos-forecasting", "torch"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cardamom"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

@@ -11,6 +11,7 @@ Known number problems in the source (all handled by `repair_number`):
   * doubled / trailing dots        "3666..00", "589.00.."  -> 3666.0, 589.0 (logged)
   * two decimal parts              "3169.59.00"   -> 3169.59   (logged; first part kept)
 """
+
 from __future__ import annotations
 
 import base64
@@ -61,15 +62,24 @@ def parse_export(source: str | Path) -> tuple[pd.DataFrame, list[dict]]:
 
     Returns (dataframe with standard column names, list of repair records).
     """
-    text = Path(source).read_text(encoding="ascii", errors="replace") if _is_path(source) else str(source)
+    text = (
+        Path(source).read_text(encoding="ascii", errors="replace")
+        if _is_path(source)
+        else str(source)
+    )
     doc = _html_from_payload(text)
     rows = re.findall(r"<tr>(.*?)</tr>", doc, flags=re.S)
     cells = [
-        [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", r, flags=re.S)]
+        [
+            html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+            for c in re.findall(r"<td[^>]*>(.*?)</td>", r, flags=re.S)
+        ]
         for r in rows
     ]
     if not cells or len(cells[0]) != len(COLUMNS):
-        raise ValueError("Unexpected export layout: header row not found or wrong column count")
+        raise ValueError(
+            "Unexpected export layout: header row not found or wrong column count"
+        )
     records, repairs = [], []
     for i, r in enumerate(cells[1:], start=2):
         if len(r) != len(COLUMNS):
@@ -79,7 +89,16 @@ def parse_export(source: str | Path) -> tuple[pd.DataFrame, list[dict]]:
             val, repaired = repair_number(txt)
             rec[name] = val
             if repaired:
-                repairs.append({"row": i, "date": r[0], "auctioneer": r[1], "field": name, "original": txt, "value": val})
+                repairs.append(
+                    {
+                        "row": i,
+                        "date": r[0],
+                        "auctioneer": r[1],
+                        "field": name,
+                        "original": txt,
+                        "value": val,
+                    }
+                )
         records.append(rec)
     df = pd.DataFrame.from_records(records, columns=COLUMNS)
     df["date"] = pd.to_datetime(df["date"])
@@ -89,4 +108,10 @@ def parse_export(source: str | Path) -> tuple[pd.DataFrame, list[dict]]:
 def _is_path(x) -> bool:
     if isinstance(x, Path):
         return True
-    return isinstance(x, str) and len(x) < 1024 and "\n" not in x and not x.lstrip().startswith(("data:", "<")) and Path(x).exists()
+    return (
+        isinstance(x, str)
+        and len(x) < 1024
+        and "\n" not in x
+        and not x.lstrip().startswith(("data:", "<"))
+        and Path(x).exists()
+    )

@@ -1,4 +1,5 @@
 """Load, clean and aggregate the Indian Spices Board small-cardamom auction export."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config
+from .. import config
 
 RENAME = {
     "Date of Auction": "date",
@@ -62,7 +63,7 @@ def load_raw(path: str | Path = config.RAW_FILE) -> pd.DataFrame:
             raise ValueError(f"Missing expected columns: {sorted(missing)}")
         df["date"] = pd.to_datetime(df["date"])
         return df[list(RENAME.values())]
-    from .ingest import parse_export
+    from ..ingest import parse_export
 
     df, _repairs = parse_export(p)
     return df
@@ -79,12 +80,16 @@ def clean_auctions(df: pd.DataFrame) -> pd.DataFrame:
     """
     out = df.drop_duplicates().copy()
     out["auctioneer_raw"] = out["auctioneer"].str.strip()
-    out["auctioneer"] = out["auctioneer_raw"].map(SHORT_NAMES).fillna(out["auctioneer_raw"])
+    out["auctioneer"] = (
+        out["auctioneer_raw"].map(SHORT_NAMES).fillna(out["auctioneer_raw"])
+    )
     for c in ["lots", "qty_arrived", "qty_sold", "price_max", "price_min", "price_avg"]:
         out[c] = pd.to_numeric(out[c], errors="coerce")
     out["valid"] = (out["price_avg"] > 0) & (out["qty_sold"] > 0)
     arrived = out["qty_arrived"].where(out["qty_arrived"] > 0)
-    out["weight"] = np.where(out["valid"], np.minimum(out["qty_sold"], arrived.fillna(out["qty_sold"])), 0.0)
+    out["weight"] = np.where(
+        out["valid"], np.minimum(out["qty_sold"], arrived.fillna(out["qty_sold"])), 0.0
+    )
     out["qty_inconsistent"] = out["qty_sold"] > out["qty_arrived"]
     out["price_min"] = out["price_min"].where(out["price_min"] > 0)
     return out.sort_values(["date", "auctioneer"]).reset_index(drop=True)
@@ -104,46 +109,3 @@ def daily_series(clean: pd.DataFrame) -> pd.DataFrame:
             "n_auctions": g.size(),
         }
     )
-
-
-def weekly_series(
-    clean: pd.DataFrame,
-    start: str = config.SERIES_START,
-    freq: str = config.WEEK_FREQ,
-) -> pd.DataFrame:
-    """Regular weekly market series (weeks end Sunday).
-
-    * price    : volume-weighted average price (Rs/kg)
-    * imputed  : True where the week had no auctions (COVID-era gaps); price is
-                 log-linearly interpolated so the grid stays regular. Models never
-                 use an imputed week as a prediction *target*.
-    * A trailing week is dropped if the data stops before that week is over.
-    """
-    v = clean[clean["valid"]].assign(pw=lambda d: d["price_avg"] * d["weight"])
-    g = v.groupby(pd.Grouper(key="date", freq=freq))
-    wk = pd.DataFrame(
-        {
-            "price": g["pw"].sum() / g["weight"].sum(),
-            "price_max": g["price_max"].max(),
-            "price_min": g["price_min"].min(),
-            "qty_sold": g["qty_sold"].sum(),
-            "qty_arrived": g["qty_arrived"].sum(),
-            "n_auctions": g.size(),
-        }
-    )
-    empty = wk["n_auctions"] == 0
-    wk.loc[empty, ["price", "price_max", "price_min", "qty_sold", "qty_arrived"]] = np.nan
-
-    # Drop an unfinished final week (e.g. data ends on a Monday).
-    last_date = v["date"].max()
-    if last_date < wk.index[-1] - pd.Timedelta(days=1):
-        wk = wk.iloc[:-1]
-
-    wk = wk.loc[start:].copy()
-    if wk["price"].iloc[0] != wk["price"].iloc[0]:  # NaN at the start
-        raise ValueError(f"No auction data in the first week after {start}")
-    wk["imputed"] = wk["price"].isna()
-    wk["price"] = np.exp(np.log(wk["price"]).interpolate(limit_area="inside"))
-    wk["n_auctions"] = wk["n_auctions"].astype(int)
-    wk.index.name = "week_end"
-    return wk
