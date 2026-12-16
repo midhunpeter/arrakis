@@ -186,15 +186,40 @@ naive, say so plainly; do not keep adding complexity to force a win.
 
 ## P6c. Model bake-off: Chronos-Bolt foundation model **[needs you]**
 
-```
-Make the Chronos adapter in models/foundation.py real. Install torch (CPU) and chronos-forecasting, load
-"amazon/chronos-bolt-small" (and optionally "-base"), and forecast zero-shot on log price with the 0.1/0.5/0.9
-quantiles. Cache model weights outside git. Add a test that mocks the pipeline so CI does not download weights,
-and a separate script `scripts/eval_chronos.py` that runs the real model.
+Before this prompt (in your activated venv):
 
-Evaluate on both windows exactly like the other models and add the results to the metrics table.
-If the first run needs network access to Hugging Face, tell me what to run locally instead of working around it.
-Report whether it beats naive at any horizon and by how much, with the DM p-value.
+1. `pip install torch chronos-forecasting`
+2. Download the weights yourself (Codex's sandbox often has no internet):
+   ```bash
+   python - <<'PY'
+   from huggingface_hub import snapshot_download
+   print(snapshot_download("amazon/chronos-bolt-small", local_dir="models_cache/chronos-bolt-small"))
+   PY
+   echo "models_cache/" >> .gitignore
+   ```
+3. Smoke-test the prototype adapter (it has never been run by its author):
+   ```bash
+   python - <<'PY'
+   import pandas as pd
+   from cardamom.models import Chronos
+   w = pd.read_csv("data/processed/weekly.csv", index_col=0, parse_dates=True)
+   print(Chronos(model_id="models_cache/chronos-bolt-small").predict_path(w, 12).round(3))
+   PY
+   ```
+   Expect 12 numbers and no traceback. If it fails, fix that first (or ask Claude/Codex about the error)
+   before using the prompt below.
+
+```
+Make the Chronos adapter in models/foundation.py production-ready. torch and chronos-forecasting are already
+installed in the venv, and the weights are saved locally at models_cache/chronos-bolt-small (gitignored).
+Do NOT download anything; set HF_HUB_OFFLINE=1 and load from that path. The model path should come from config.
+
+- Forecast zero-shot on log price with the 0.1/0.5/0.9 quantiles; return the median path from predict_path
+  and expose the quantiles for the interval code later.
+- Add a test that mocks the pipeline so CI never needs weights, and scripts/eval_chronos.py that runs the real model.
+- Evaluate on both backtest windows exactly like the other models and add rows to the metrics table.
+- Report whether it beats naive at any horizon and by how much, with the DM p-value. If it fails to load or needs
+  network, stop and tell me; do not work around it.
 ```
 
 ## P6d. Bake-off report
@@ -224,6 +249,12 @@ Implement M6.
 ```
 
 ## P8. Exogenous drivers (M7) **[needs you]**
+
+Before this prompt: put the external series you want to test in `data/external/`, one CSV per series with
+two columns, `date,value` (ISO dates, daily or weekly). Candidates: Idukki/Kerala rainfall, USD/INR exchange
+rate, export/import statistics. Add a short `data/external/README.md` noting each file's source and how soon
+after the date it is normally published (this sets the lag Codex must apply). Start with one or two series.
+Nothing here is guaranteed to help; the ablation in this prompt decides.
 
 ```
 Build a plug-in loader interface cardamom/exog/base.py (`load() -> weekly pandas Series/DataFrame indexed by

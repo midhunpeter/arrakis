@@ -6,6 +6,7 @@ from .base import Forecaster
 from .baselines import Drift, Naive
 from .foundation import Chronos
 from .ml import DirectRegression, Ensemble, _gbm, _ridge
+from .statistical import StatisticalForecaster
 
 
 def get_models(names: list[str]) -> list[Forecaster]:
@@ -18,6 +19,10 @@ def get_models(names: list[str]) -> list[Forecaster]:
             [DirectRegression("ridge", _ridge), DirectRegression("gbm", _gbm)]
         ),
         "chronos": lambda: Chronos(),
+        # Frozen after the 2019 walk-forward selection, before either report window.
+        "ets": lambda: StatisticalForecaster("ets", season_length=1),
+        "arima": lambda: StatisticalForecaster("arima", season_length=1),
+        "theta": lambda: StatisticalForecaster("theta", season_length=1),
     }
     unknown = [n for n in names if n not in registry]
     if unknown:

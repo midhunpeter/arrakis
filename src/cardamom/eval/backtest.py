@@ -22,12 +22,17 @@ def rolling_backtest(
     step: int = config.BACKTEST_STEP,
     min_train: int = config.MIN_TRAIN_WEEKS,
     progress=None,
+    *,
+    start_at: str | None = None,
 ) -> pd.DataFrame:
     """Long frame: one row per (origin, horizon, model)."""
     lp = np.log(weekly["price"].to_numpy())
     imputed = weekly["imputed"].to_numpy()
     n = len(weekly)
-    first = max(min_train, n - 1 - n_weeks)
+    window_start = n - 1 - n_weeks
+    if start_at is not None:
+        window_start = weekly.index.searchsorted(pd.Timestamp(start_at))
+    first = max(min_train, window_start)
     origins = list(range(first, n - 1, step))
     rows = []
     for k, i in enumerate(origins):

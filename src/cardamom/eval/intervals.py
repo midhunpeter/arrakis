@@ -8,6 +8,29 @@ import pandas as pd
 from .. import config
 from ..models.base import Forecaster
 
+QUANTILES = {"q10": 0.1, "q50": 0.5, "q90": 0.9}
+
+
+def walk_forward_quantiles(bt: pd.DataFrame) -> pd.DataFrame:
+    """Add log-change quantiles using only residuals realized by each origin."""
+    forecasts = bt.copy()
+    for column in QUANTILES:
+        forecasts[column] = np.nan
+    for _, group in bt.groupby(["model", "h"], sort=False):
+        past = group.sort_values("target_week")
+        residuals = (past["actual_change"] - past["pred_change"]).to_numpy()
+        available = past["target_week"].searchsorted(group["origin"], side="right")
+        for row, prediction, count in zip(
+            group.index, group["pred_change"], available, strict=True
+        ):
+            errors = residuals[:count]
+            errors = errors[np.isfinite(errors)]
+            if len(errors):
+                forecasts.loc[row, list(QUANTILES)] = prediction + np.quantile(
+                    errors, list(QUANTILES.values())
+                )
+    return forecasts
+
 
 def residual_quantiles(bt: pd.DataFrame, interval=config.INTERVAL) -> pd.DataFrame:
     """Empirical quantiles of (actual - predicted) log change, per model and horizon."""

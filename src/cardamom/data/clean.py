@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import json
 from pathlib import Path
 
 import numpy as np
@@ -20,30 +22,18 @@ RENAME = {
     "Avg.Price (Rs./Kg)": "price_avg",
 }
 
-# Short labels for charts (21 auctioneers appear in 2014-2026).
-SHORT_NAMES = {
-    "South Indian Green Cardamom Company Ltd, Kochi": "South Indian Green",
-    "The Cardamom Processing & Marketing Co-Operative Society Ltd, Kumily": "CPMCS Kumily",
-    "CARDAMOM GROWERSFOREVER PRIVATE LIMITED": "Growers Forever",
-    "STATE TRADING CORPORATION": "State Trading Corp",
-    "Green House Cardamom Mktg.India Pvt. Ltd": "Green House",
-    "Mas Enterprises, Vandanmettu": "Mas Enterprises",
-    "Cardamom Planters' Association, Santhanpara": "Planters' Assoc. Santhanpara",
-    "IDUKKI Dist.TRADITIONAL CARDAMOM PRODUCER COMPANY Ltd": "Idukki Traditional",
-    "Header Systems (India) Limited, Nedumkandam": "Header Systems",
-    "SUGANDHAGIRI SPICES PROMOTERS&TRADERS Pvt Ltd": "Sugandhagiri",
-    "VANDANMEDU GREEN GOLD CARDAMOM PRODUCER CoLtd": "Vandanmedu Green Gold",
-    "THE CARDAMOM PLANTERS MARKETING CO-OPERATIVE SOCIETY LIMITED": "CPMC Society",
-    "The Kerala Cardamom Processing and Marketing Company Limited, Thekkady": "KCPMC Thekkady",
-    "Spice More Trading Company, Kumily": "Spice More",
-    "Green Cardamom Trading Company": "Green Cardamom Trading",
-    "SOUTH INDIAN CARDAMOM ONLINE AUCTION PRIVATE LIMITED": "SI Online Auction",
-    "KOKO SPICES PRIVATE LIMITED": "Koko Spices",
-    "RNS SPICES": "RNS Spices",
-    "IDUKKI MAHILA CARDAMOM PRODUCER COMPANY LIMITED": "Idukki Mahila",
-    "CLIMATE NATURAL SPICES PRIVATE LIMITED": "Climate Natural",
-    "SPECIALITY INDIAN FOOD PARKS EXPORTS PRIVATE LIMITED": "Speciality Food Parks",
-}
+
+def _load_short_names() -> dict[str, str]:
+    path = Path(__file__).with_name("auctioneers.csv")
+    if not path.is_file():
+        path = config.ROOT / "data" / "reference" / "auctioneers.csv"
+    with path.open(newline="", encoding="utf-8") as file:
+        return {
+            row["auctioneer_raw"]: row["auctioneer"] for row in csv.DictReader(file)
+        }
+
+
+SHORT_NAMES = _load_short_names()
 
 
 def load_raw(path: str | Path = config.RAW_FILE) -> pd.DataFrame:
@@ -53,6 +43,14 @@ def load_raw(path: str | Path = config.RAW_FILE) -> pd.DataFrame:
     * anything else    : the raw data-URI/HTML export saved from the site (canonical input);
                          malformed numbers are repaired by `ingest.parse_export`
     """
+    df, _ = load_raw_with_repairs(path)
+    return df
+
+
+def load_raw_with_repairs(
+    path: str | Path = config.RAW_FILE,
+) -> tuple[pd.DataFrame, list[dict]]:
+    """Load auctions and retain any field repairs made by the export parser."""
     p = Path(path)
     suffix = p.suffix.lower()
     if suffix in {".xlsx", ".xls", ".csv"}:
@@ -62,11 +60,36 @@ def load_raw(path: str | Path = config.RAW_FILE) -> pd.DataFrame:
         if missing:
             raise ValueError(f"Missing expected columns: {sorted(missing)}")
         df["date"] = pd.to_datetime(df["date"])
-        return df[list(RENAME.values())]
+        return df[list(RENAME.values())], []
     from ..ingest import parse_export
 
-    df, _repairs = parse_export(p)
-    return df
+    raw, repairs = parse_export(p)
+    if p.resolve() != config.RAW_FILE.resolve():
+        return raw, repairs
+
+    from ..ingest.listing import REPAIRS_COLUMN
+    from ..ingest.store import read_store
+
+    additions = read_store(config.RAW_STORE_DIR)
+    if additions.empty:
+        return raw, repairs
+    for row, (date, auctioneer, details) in enumerate(
+        additions[["date", "auctioneer", REPAIRS_COLUMN]].itertuples(
+            index=False, name=None
+        ),
+        start=len(raw) + 2,
+    ):
+        if pd.notna(details):
+            repairs.extend(
+                {
+                    "row": row,
+                    "date": date.date().isoformat(),
+                    "auctioneer": auctioneer,
+                    **repair,
+                }
+                for repair in json.loads(details)
+            )
+    return pd.concat([raw, additions[raw.columns]], ignore_index=True), repairs
 
 
 def clean_auctions(df: pd.DataFrame) -> pd.DataFrame:

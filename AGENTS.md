@@ -2,19 +2,21 @@
 
 ## Project
 Cardamom auction price analytics: clean the Indian Spices Board small-cardamom auction history, build a
-weekly price index, evaluate forecasters with a walk-forward backtest, and (to be built) serve a Streamlit
+weekly price index, evaluate forecasters with a walk-forward backtest, and serve a Streamlit
 dashboard. Full plan: `docs/PLAN.md`. Ready-made task prompts: `docs/CODEX_PROMPTS.md`.
 
 ## Commands (run from the repo root)
-- Setup: `uv sync --locked` (Python 3.12)
-- Tests: `uv run pytest -q`
+- Setup: `uv sync --locked --extra dashboard` (Python 3.12)
+- Tests: `uv run --locked --extra dashboard pytest -q`
+- Dashboard: `uv run --locked --extra dashboard streamlit run app/dashboard.py`
 - Pipeline: `uv run python -m cardamom.pipeline` (~45 s; `--fast` uses fewer origins) writes to `data/processed/` and `artifacts/`.
+- Ingest: `uv run python -m cardamom.ingest.fetch --max-pages 3 --dry-run` previews rows from the archive.
 - Lint: `uv run ruff check . && uv run ruff format --check .`
 
 ## Non-negotiable rules
 1. Evaluation is walk-forward only. A feature at week t may use data <= t. Every new feature or model needs
    a leakage test (see `tests/test_features_models.py` for the pattern).
-2. `data/raw/` is immutable. Never edit it. All cleaning lives in `src/cardamom/data/` and `src/cardamom/ingest/`,
+2. The seed export in `data/raw/` is immutable. Incremental ingestion only adds Parquet batches under `data/raw/store/`. All cleaning lives in `src/cardamom/data/` and `src/cardamom/ingest/`,
    and every rule has a test.
 3. Every forecaster implements `predict_path(weekly, horizon) -> np.ndarray` (cumulative log change from the
    last observed week, h = 1..horizon) and is scored by `src/cardamom/eval/backtest.py`. No one-off evaluation code.

@@ -26,7 +26,7 @@ class Chronos(Forecaster):
         from chronos import BaseChronosPipeline
 
         self._pipe = BaseChronosPipeline.from_pretrained(
-            self.model_id, device_map=self.device, torch_dtype=torch.float32
+            self.model_id, device_map=self.device, dtype=torch.float32
         )
 
     def predict_path(self, weekly, horizon):
@@ -36,6 +36,6 @@ class Chronos(Forecaster):
             self._load()
         lp = np.log(weekly["price"].to_numpy(dtype="float32"))
         quantiles, _ = self._pipe.predict_quantiles(
-            context=torch.tensor(lp), prediction_length=horizon, quantile_levels=[0.5]
+            inputs=torch.tensor(lp), prediction_length=horizon, quantile_levels=[0.5]
         )
         return quantiles[0, :, 0].numpy().astype(float) - float(lp[-1])

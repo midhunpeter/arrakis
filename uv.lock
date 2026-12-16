@@ -98,10 +98,15 @@ name = "cardamom"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "chronos-forecasting" },
     { name = "numpy" },
     { name = "openpyxl" },
     { name = "pandas" },
+    { name = "pandera", extra = ["pandas"] },
+    { name = "pyarrow" },
     { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "torch" },
 ]
 
 [package.optional-dependencies]
@@ -117,9 +122,6 @@ model-bakeoff = [
     { name = "lightgbm" },
     { name = "statsforecast" },
 ]
-validation = [
-    { name = "pandera" },
-]
 
 [package.dev-dependencies]
 dev = [
@@ -129,19 +131,23 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "chronos-forecasting", specifier = ">=3.0.0" },
     { name = "chronos-forecasting", marker = "extra == 'chronos'" },
     { name = "lightgbm", marker = "extra == 'model-bakeoff'" },
     { name = "numpy", specifier = ">=2.5" },
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "pandas", specifier = ">=3.0" },
-    { name = "pandera", marker = "extra == 'validation'" },
-    { name = "plotly", marker = "extra == 'dashboard'", specifier = ">=5" },
+    { name = "pandera", extras = ["pandas"], specifier = ">=0.36" },
+    { name = "plotly", marker = "extra == 'dashboard'", specifier = "==7.2.0" },
+    { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "scikit-learn", specifier = ">=1.9" },
+    { name = "scipy", specifier = ">=1.12" },
     { name = "statsforecast", marker = "extra == 'model-bakeoff'" },
-    { name = "streamlit", marker = "extra == 'dashboard'", specifier = ">=1.50" },
+    { name = "streamlit", marker = "extra == 'dashboard'", specifier = "==1.68.0" },
+    { name = "torch", specifier = ">=2.15.0" },
     { name = "torch", marker = "extra == 'chronos'" },
 ]
-provides-extras = ["validation", "dashboard", "model-bakeoff", "chronos"]
+provides-extras = ["dashboard", "model-bakeoff", "chronos"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -970,6 +976,12 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/67/ca/452239887ed5435116f91e089e182501c59604007a12954131d7d508df10/pandera-0.36.0.tar.gz", hash = "sha256:70194c6c9c8e3e950d62d9018d1fa6ba2b4371d1abc62c124574173f71432d80", size = 1236516, upload-time = "2026-11-10T03:40:46.986Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/d3/2719e0a0504c94ddd91e568632340a1941ac8f3b2be409aa30b28df9efe8/pandera-0.36.0-py3-none-any.whl", hash = "sha256:f9ed1191fde25467813cde0ab3f279707c6e05fbb6c61649cfc5b646d1b2a783", size = 604634, upload-time = "2026-11-10T03:40:45.331Z" },
+]
+
+[package.optional-dependencies]
+pandas = [
+    { name = "numpy" },
+    { name = "pandas" },
 ]
 
 [[package]]

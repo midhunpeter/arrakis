@@ -4,4 +4,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+data/raw/store/
 
+models_cache/

@@ -1,0 +1,41 @@
+section,metric,value,row,date,auctioneer,field,original,first_date,last_date,weeks,auctioneer_raw,row_count,status
+summary,raw_rows,5940,,,,,,,,,,,
+summary,clean_rows,5934,,,,,,,,,,,
+summary,duplicates_removed,6,,,,,,,,,,,
+summary,price_min_zero_rows,288,,,,,,,,,,,
+summary,price_min_missing_rows,36,,,,,,,,,,,
+summary,qty_sold_over_arrived_rows,4,,,,,,,,,,,
+summary,repaired_rows,8,,,,,,,,,,,
+summary,imputed_weeks,15,,,,,,,,,,,
+summary,last_complete_week,2026-12-13,,,,,,,,,,,
+repairs,,3169.59,148,2026-09-16,"South Indian Green Cardamom Company Ltd, Kochi",price_avg,3169.59.00,,,,,,
+repairs,,4111.0,179,2026-08-27,"Cardamom Planters' Association, Santhanpara",price_max,4111	.00,,,,,,
+repairs,,3666.0,314,2026-06-05,SUGANDHAGIRI SPICES PROMOTERS&TRADERS Pvt Ltd,price_max,3666..00,,,,,,
+repairs,,1148.0,1695,2024-01-03,CARDAMOM GROWERSFOREVER PRIVATE LIMITED,price_min,"1,148 .00",,,,,,
+repairs,,1572.0,1900,2023-09-01,"Header Systems (India) Limited, Nedumkandam",price_min,"1,572 .00",,,,,,
+repairs,,624.0,2407,2022-10-12,IDUKKI Dist.TRADITIONAL CARDAMOM PRODUCER COMPANY Ltd,price_min,624 .00,,,,,,
+repairs,,589.0,2507,2022-08-10,Green House Cardamom Mktg.India Pvt. Ltd,price_min,589.00..,,,,,,
+repairs,,606.0,2691,2022-04-21,"Spice More Trading Company, Kumily",price_min,606 .00,,,,,,
+imputed_ranges,,,,,,,,2020-03-29,2020-05-24,9,,,
+imputed_ranges,,,,,,,,2021-05-16,2021-06-20,6,,,
+auctioneers,,,,,Growers Forever,,,2015-05-01,2026-12-05,,CARDAMOM GROWERSFOREVER PRIVATE LIMITED,451,mapped
+auctioneers,,,,,Climate Natural,,,2025-01-03,2026-12-08,,CLIMATE NATURAL SPICES PRIVATE LIMITED,73,mapped
+auctioneers,,,,,Planters' Assoc. Santhanpara,,,2015-05-04,2026-12-11,,"Cardamom Planters' Association, Santhanpara",405,mapped
+auctioneers,,,,,Green Cardamom Trading,,,2020-06-06,2024-06-03,,Green Cardamom Trading Company,154,mapped
+auctioneers,,,,,Green House,,,2015-05-02,2026-12-12,,Green House Cardamom Mktg.India Pvt. Ltd,472,mapped
+auctioneers,,,,,Header Systems,,,2015-05-05,2026-12-10,,"Header Systems (India) Limited, Nedumkandam",484,mapped
+auctioneers,,,,,Idukki Traditional,,,2015-05-04,2026-12-09,,IDUKKI Dist.TRADITIONAL CARDAMOM PRODUCER COMPANY Ltd,470,mapped
+auctioneers,,,,,Idukki Mahila,,,2024-05-18,2026-12-14,,IDUKKI MAHILA CARDAMOM PRODUCER COMPANY LIMITED,98,mapped
+auctioneers,,,,,Koko Spices,,,2024-03-05,2024-12-05,,KOKO SPICES PRIVATE LIMITED,27,mapped
+auctioneers,,,,,Mas Enterprises,,,2015-05-02,2026-12-10,,"Mas Enterprises, Vandanmettu",490,mapped
+auctioneers,,,,,RNS Spices,,,2024-03-22,2026-12-04,,RNS SPICES,103,mapped
+auctioneers,,,,,SI Online Auction,,,2024-03-05,2026-12-07,,SOUTH INDIAN CARDAMOM ONLINE AUCTION PRIVATE LIMITED,102,mapped
+auctioneers,,,,,Speciality Food Parks,,,2025-02-01,2026-12-05,,SPECIALITY INDIAN FOOD PARKS EXPORTS PRIVATE LIMITED,69,mapped
+auctioneers,,,,,State Trading Corp,,,2015-05-01,2018-04-06,,STATE TRADING CORPORATION,130,mapped
+auctioneers,,,,,Sugandhagiri,,,2015-05-06,2026-12-07,,SUGANDHAGIRI SPICES PROMOTERS&TRADERS Pvt Ltd,469,mapped
+auctioneers,,,,,South Indian Green,,,2014-11-07,2026-12-11,,"South Indian Green Cardamom Company Ltd, Kochi",485,mapped
+auctioneers,,,,,Spice More,,,2018-07-14,2026-12-09,,"Spice More Trading Company, Kumily",285,mapped
+auctioneers,,,,,CPMC Society,,,2015-05-07,2026-12-08,,THE CARDAMOM PLANTERS MARKETING CO-OPERATIVE SOCIETY LIMITED,405,mapped
+auctioneers,,,,,CPMCS Kumily,,,2015-01-14,2019-10-31,,"The Cardamom Processing & Marketing Co-Operative Society Ltd, Kumily",74,mapped
+auctioneers,,,,,KCPMC Thekkady,,,2015-05-07,2026-12-12,,"The Kerala Cardamom Processing and Marketing Company Limited, Thekkady",474,mapped
+auctioneers,,,,,Vandanmedu Green Gold,,,2015-05-06,2020-12-16,,VANDANMEDU GREEN GOLD CARDAMOM PRODUCER CoLtd,214,mapped

@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from cardamom.data import clean_auctions, weekly_series
+from cardamom.data import clean_auctions, daily_series, weekly_series
 from tests.helpers import auction_rows
 
 COLS = [
@@ -40,7 +40,16 @@ def test_clean_rules():
                 2000,
                 2600,
             ),  # sold > arrived -> capped
-            ("2026-01-07", "RNS SPICES", 5, 100, 0, 0, 0, 0),  # nothing sold -> invalid
+            (
+                "2026-01-07",
+                "RNS SPICES",
+                5,
+                100,
+                0,
+                3000,
+                0,
+                2500,
+            ),  # nothing sold -> invalid
         ]
     )
     c = clean_auctions(raw)
@@ -52,6 +61,28 @@ def test_clean_rules():
     capped = c[c["auctioneer"] == "Koko Spices"].iloc[0]
     assert capped["weight"] == 100 and capped["qty_inconsistent"]
     assert c["valid"].tolist().count(False) == 1
+    assert c.loc[~c["valid"], "weight"].eq(0).all()
+
+
+def test_cleaning_preserves_weight_fallback_and_coerces_numeric_values():
+    raw = auction_rows(
+        [
+            ("2026-01-05", " RNS SPICES ", 1, None, "200", 3000, -1, "2100"),
+            ("2026-01-05", "New Auctioneer", 1, 0, "100", 2900, 1200, "1500"),
+            ("2026-01-05", "Inactive Auctioneer", 1, 20, "10", 0, 0, "bad"),
+        ]
+    )
+    clean = clean_auctions(raw).set_index("auctioneer")
+    assert clean.loc["RNS Spices", "auctioneer_raw"] == "RNS SPICES"
+    assert clean.loc["RNS Spices", "weight"] == 200
+    assert pd.isna(clean.loc["RNS Spices", "price_min"])
+    assert clean.loc["New Auctioneer", "weight"] == 100
+    assert clean.loc["New Auctioneer", "qty_inconsistent"]
+    assert not clean.loc["Inactive Auctioneer", "valid"]
+    assert clean.loc["Inactive Auctioneer", "weight"] == 0
+    daily = daily_series(clean).iloc[0]
+    assert daily["price"] == (200 * 2100 + 100 * 1500) / 300
+    assert daily["qty_sold"] == 300 and daily["n_auctions"] == 2
 
 
 def _week(rows):
