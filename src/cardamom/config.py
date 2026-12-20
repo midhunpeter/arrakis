@@ -10,6 +10,7 @@ RAW_STORE_DIR = RAW_FILE.parent / "store"
 PROCESSED_DIR = ROOT / "data" / "processed"
 ARTIFACT_DIR = ROOT / "artifacts"
 RESULTS_DIR = ROOT / "results"
+CHRONOS_MODEL_PATH = ROOT / "models_cache" / "chronos-bolt-small"
 
 # Weekly series (weeks end on Sunday). Before this date the source has
 # 3-5 month holes (Nov-2014 .. Sep-2015), so the modelling series starts here.

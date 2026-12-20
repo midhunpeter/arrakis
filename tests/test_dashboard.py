@@ -25,6 +25,7 @@ def test_dashboard_pages_load(path: Path):
     title, charts, tables = {
         "dashboard.py": ("Market overview", 1, 0),
         "market_overview.py": ("Market overview", 1, 0),
+        "forecast.py": ("Forecast", 1, 1),
         "seasonality.py": ("Seasonality", 3, 0),
         "volatility.py": ("Volatility", 1, 2),
         "supply_vs_price.py": ("Supply vs price", 4, 0),
@@ -36,7 +37,8 @@ def test_dashboard_pages_load(path: Path):
     assert len(app.dataframe) == tables
     if title == "Market overview":
         assert len(app.metric) == 9
-    meta = json.loads((config.ARTIFACT_DIR / "meta.json").read_text(encoding="utf-8"))
+    metadata = "forecast_page.json" if title == "Forecast" else "meta.json"
+    meta = json.loads((config.ARTIFACT_DIR / metadata).read_text(encoding="utf-8"))
     assert f"Data through {meta['data_through']}" in [
         caption.value for caption in app.sidebar.caption
     ]

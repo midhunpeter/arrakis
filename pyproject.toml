@@ -5,7 +5,6 @@ description = "Small-cardamom auction price analytics and forecasting"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "chronos-forecasting>=3.0.0",
     "numpy>=2.5",
     "openpyxl>=3.1",
     "pandas>=3.0",
@@ -13,13 +12,12 @@ dependencies = [
     "pyarrow>=26.0.1",
     "scikit-learn>=1.9",
     "scipy>=1.12",
-    "torch>=2.15.0",
 ]
 
 [project.optional-dependencies]
 dashboard = ["plotly==7.2.0", "streamlit==1.68.0"]
 model-bakeoff = ["lightgbm", "statsforecast"]
-chronos = ["chronos-forecasting", "torch"]
+chronos = ["chronos-forecasting>=3.0.0", "torch>=2.15.0"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]

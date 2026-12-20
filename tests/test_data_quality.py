@@ -64,9 +64,9 @@ def test_pipeline_writes_quality_csv_with_source_repairs(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "PROCESSED_DIR", tmp_path / "processed")
     monkeypatch.setattr(config, "ARTIFACT_DIR", tmp_path / "artifacts")
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
-    run(model_names=["naive"], step=8, verbose=False)
+    run(model_names=["naive"], step=8, verbose=False, run_id="quality-check")
 
-    path = config.ARTIFACT_DIR / "data_quality.csv"
+    path = config.RESULTS_DIR / "runs/quality-check/snapshot/data_quality.csv"
     with path.open(newline="", encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
 

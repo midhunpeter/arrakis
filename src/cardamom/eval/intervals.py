@@ -34,6 +34,8 @@ def walk_forward_quantiles(bt: pd.DataFrame) -> pd.DataFrame:
 
 def residual_quantiles(bt: pd.DataFrame, interval=config.INTERVAL) -> pd.DataFrame:
     """Empirical quantiles of (actual - predicted) log change, per model and horizon."""
+    if bt.empty:
+        return bt[["model", "h"]].assign(q_lo=np.nan, q_hi=np.nan, q50=np.nan)
     r = bt.assign(err=bt["actual_change"] - bt["pred_change"])
     g = r.groupby(["model", "h"])["err"]
     return pd.DataFrame(
@@ -94,3 +96,45 @@ def forecast_table(
                 }
             )
     return pd.DataFrame(rows)
+
+
+def split_calibrated_backtest(
+    test: pd.DataFrame, calibration: pd.DataFrame
+) -> pd.DataFrame:
+    """Apply frozen empirical residual quantiles to held-out point forecasts."""
+    if (
+        not test.empty
+        and not calibration.empty
+        and calibration["target_week"].max() >= test["origin"].min()
+    ):
+        raise ValueError("Calibration targets must precede every test origin")
+    residuals = residual_quantiles(calibration).rename(
+        columns={"q_lo": "q10", "q_hi": "q90"}
+    )
+    scored = test.merge(
+        residuals, how="left", on=["model", "h"], validate="many_to_one"
+    )
+    scored[list(QUANTILES)] = scored[list(QUANTILES)].add(scored["pred_change"], axis=0)
+    return scored
+
+
+def split_forecast_table(
+    weekly: pd.DataFrame, models: list[Forecaster], calibration: pd.DataFrame
+) -> pd.DataFrame:
+    """Serve the calibrated risk band and a 95% Wilson range for P(price up)."""
+    forecast = forecast_table(weekly, models, calibration)
+    medians = residual_quantiles(calibration).set_index(["model", "h"])["q50"]
+    counts = calibration.groupby(["model", "h"]).size().rename("calibration_n")
+    forecast = forecast.join(counts, on=["model", "h"])
+    offset = forecast.join(medians, on=["model", "h"])["q50"]
+    n = forecast["calibration_n"]
+    p = forecast["p_up"]
+    z = 1.959963984540054
+    denominator = 1 + z**2 / n
+    center = (p + z**2 / (2 * n)) / denominator
+    radius = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / denominator
+    return forecast.assign(
+        price_q50=forecast["price_med"] * np.exp(offset),
+        p_up_lo=(center - radius).clip(lower=0),
+        p_up_hi=(center + radius).clip(upper=1),
+    )

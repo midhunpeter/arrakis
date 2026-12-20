@@ -147,12 +147,18 @@ def test_pipeline_reports_both_windows_and_appends_model_trials(tmp_path, monkey
     monkeypatch.setattr(config, "ARTIFACT_DIR", tmp_path / "artifacts")
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
 
-    _, bt, report, _ = run(model_names=["momentum"], step=8, verbose=False)
+    _, bt, report, _ = run(
+        model_names=["momentum"], verbose=False, run_kind="scheduled_refresh"
+    )
     windows = bt.groupby("window")["origin"].min()
     assert list(report["window"].unique()) == ["recent_3y", "since_2020"]
     assert windows.loc["since_2020"] >= pd.Timestamp("2020-01-01")
     assert windows.loc["since_2020"] < windows.loc["recent_3y"]
     assert set(report["model"]) == {"naive", "momentum"}
+    assert (report["calibration_through"] < report["window"].map(windows)).all()
+    assert report["interval_n"].eq(report["n"]).all()
+    bundle = json.loads((config.ARTIFACT_DIR / "forecast_page.json").read_text())
+    assert {row["model"] for row in bundle["comparison"]} == {"naive", "momentum"}
 
     monkeypatch.setattr(config, "LEGACY", True)
     _, _, legacy_report, _ = run(model_names=["naive"], step=8, verbose=False)

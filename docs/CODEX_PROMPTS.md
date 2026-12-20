@@ -210,16 +210,49 @@ Before this prompt (in your activated venv):
    before using the prompt below.
 
 ```
-Make the Chronos adapter in models/foundation.py production-ready. torch and chronos-forecasting are already
-installed in the venv, and the weights are saved locally at models_cache/chronos-bolt-small (gitignored).
-Do NOT download anything; set HF_HUB_OFFLINE=1 and load from that path. The model path should come from config.
+Make the Chronos adapter in src/cardamom/models/foundation.py production-ready.
 
-- Forecast zero-shot on log price with the 0.1/0.5/0.9 quantiles; return the median path from predict_path
-  and expose the quantiles for the interval code later.
-- Add a test that mocks the pipeline so CI never needs weights, and scripts/eval_chronos.py that runs the real model.
-- Evaluate on both backtest windows exactly like the other models and add rows to the metrics table.
-- Report whether it beats naive at any horizon and by how much, with the DM p-value. If it fails to load or needs
-  network, stop and tell me; do not work around it.
+Prerequisite check first: confirm the P5 evaluation harness exists (backtest windows "recent_3y" and "since_2020"
+in config.BACKTEST_WINDOWS, the Diebold-Mariano test in eval/metrics.py, results/trials.csv). If anything is
+missing or named differently, STOP and tell me; do not build it here.
+
+Environment
+- Run everything with `uv run`. torch and chronos-forecasting 3.0.0 are installed; the weights are saved at
+  models_cache/chronos-bolt-small (gitignored). Do NOT download anything and do not use the network. Load from that
+  local path; set HF_HUB_OFFLINE=1 when loading.
+- The model path lives in config and is resolved relative to the repo root, not the current directory.
+- chronos 3.0 takes `inputs=` (not `context=`) in predict_quantiles and `dtype=` (not `torch_dtype=`) in
+  from_pretrained. Both are already fixed in foundation.py; keep them.
+- src/cardamom/eval/intervals.py already exists; do not modify it. Only make the Chronos quantile output compatible
+  with it.
+
+Implementation
+- Zero-shot on log price, quantiles 0.1 / 0.5 / 0.9. predict_path returns the median path as cumulative log change
+  from the last observed week (same contract as every other model). Add predict_quantile_paths(weekly, horizon)
+  returning an array of shape (horizon, 3) in the same log-change units, for the interval code later.
+- The context passed to the model is the history up to the forecast origin only, nothing else.
+- Keep torch and chronos imports lazy. Move torch and chronos-forecasting into an optional dependency group
+  (e.g. "foundation") so CI and a plain `uv sync` do not install them. Do not otherwise change dependencies or uv.lock.
+
+Tests (no weights, no network)
+- Mocked-pipeline test: the context passed has exactly len(history) values equal to the log prices of the history;
+  returned path and quantile shapes are right; changing only future prices does not change the output.
+- Test that the model-path config resolves from the repo root.
+- Tests that need torch/chronos must skip cleanly when the optional group is not installed.
+
+Evaluation
+- Add scripts/eval_chronos.py that runs the real model through the existing harness on both windows, exactly like the
+  other models, appends rows to the metrics results, and appends ONE row per evaluated configuration to
+  results/trials.csv.
+- Use chronos-bolt-small only. No tuning, no trying other model sizes or settings.
+- Determinism check: run the model twice on the same input and confirm identical output. This check must not add
+  rows to trials.csv.
+- Report the wall-clock time of the full evaluation.
+- Report: skill vs naive by horizon on both windows, DM p-values, pinball loss. If it does not beat naive at any
+  horizon, say so plainly; do not search for a setting that makes it look better.
+
+If the model fails to load or anything needs network access, stop and tell me; do not work around it.
+Before finishing, show `uv run pytest -q`, `uv run ruff check .`, and the git diff summary.
 ```
 
 ## P6d. Bake-off report

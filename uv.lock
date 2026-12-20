@@ -98,7 +98,6 @@ name = "cardamom"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "chronos-forecasting" },
     { name = "numpy" },
     { name = "openpyxl" },
     { name = "pandas" },
@@ -106,7 +105,6 @@ dependencies = [
     { name = "pyarrow" },
     { name = "scikit-learn" },
     { name = "scipy" },
-    { name = "torch" },
 ]
 
 [package.optional-dependencies]
@@ -131,8 +129,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "chronos-forecasting", specifier = ">=3.0.0" },
-    { name = "chronos-forecasting", marker = "extra == 'chronos'" },
+    { name = "chronos-forecasting", marker = "extra == 'chronos'", specifier = ">=3.0.0" },
     { name = "lightgbm", marker = "extra == 'model-bakeoff'" },
     { name = "numpy", specifier = ">=2.5" },
     { name = "openpyxl", specifier = ">=3.1" },
@@ -144,8 +141,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.12" },
     { name = "statsforecast", marker = "extra == 'model-bakeoff'" },
     { name = "streamlit", marker = "extra == 'dashboard'", specifier = "==1.68.0" },
-    { name = "torch", specifier = ">=2.15.0" },
-    { name = "torch", marker = "extra == 'chronos'" },
+    { name = "torch", marker = "extra == 'chronos'", specifier = ">=2.15.0" },
 ]
 provides-extras = ["dashboard", "model-bakeoff", "chronos"]
 
