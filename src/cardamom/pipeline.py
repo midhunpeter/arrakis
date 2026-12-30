@@ -33,6 +33,7 @@ from .eval.intervals import (
     split_forecast_table,
 )
 from .eval.manifest import (
+    WEEKLY_ISSUE,
     atomic_json,
     comparison_plan,
     digest,
@@ -333,6 +334,7 @@ def _run_locked(
                 directory,
                 {
                     "version": 1,
+                    "weekly_issue": WEEKLY_ISSUE,
                     "run_id": run_id,
                     "kind": kind,
                     "replay_of": replay_of,
@@ -366,6 +368,7 @@ def _run_locked(
         return _read_snapshot(directory, prior)
     manifest = {
         "version": 1,
+        "weekly_issue": WEEKLY_ISSUE,
         "run_id": run_id,
         "kind": kind,
         "replay_of": replay_of,

@@ -1,9 +1,14 @@
 """Read-only forecast selection and charts for the dashboard."""
 
+from __future__ import annotations
+
 from itertools import groupby
+from typing import TYPE_CHECKING
 
 import pandas as pd
-import plotly.graph_objects as go
+
+if TYPE_CHECKING:
+    import plotly.graph_objects as go
 
 
 def select_forecast(forecast: pd.DataFrame, comparison: pd.DataFrame, horizon: int):
@@ -46,6 +51,8 @@ def forecast_figure(
     weekly: pd.DataFrame, path: pd.DataFrame, nominal: float
 ) -> go.Figure:
     """Display the point, residual-adjusted median and available intervals by horizon."""
+    import plotly.graph_objects as go
+
     history = weekly.tail(104)
     last = history["price"].iloc[-1]
     figure = go.Figure()

@@ -6,7 +6,7 @@ import pytest
 
 from cardamom import config, pipeline
 from cardamom.dashboard_data import load_forecast_data
-from cardamom.eval.manifest import digest
+from cardamom.eval.manifest import WEEKLY_ISSUE, digest
 
 
 @pytest.fixture
@@ -32,6 +32,7 @@ def test_replay_retry_and_same_date_mixed_artifacts(isolated, monkeypatch):
     refresh("first", run_kind="scheduled_refresh")
     first = manifest("first")
     assert first["status"] == "complete" and first["version"] == 1
+    assert first["weekly_issue"] == WEEKLY_ISSUE
     plan = first["plan"]
     assert plan["research_focus_weeks"] == 4 and plan["horizon"] == 12
     assert plan["already_inspected_windows"] == list(config.BACKTEST_WINDOWS)

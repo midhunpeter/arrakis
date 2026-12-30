@@ -12,6 +12,14 @@ from ..models.foundation import Chronos
 from ..models.ml import DirectRegression, Ensemble
 from ..models.statistical import StatisticalForecaster
 
+WEEKLY_ISSUE = {
+    "version": 1,
+    "week_end": "Sunday",
+    "timezone": "Asia/Kolkata",
+    "deadline_hours_after_close": 36,
+    "deadline_inclusive": False,
+}
+
 
 def digest(path):
     with path.open("rb") as file:

@@ -74,7 +74,7 @@ def load_quality_report() -> pd.DataFrame:
     )
 
 
-def _forecast_records(bundle, weekly):
+def forecast_records(bundle, weekly):
     version = bundle.get("forecast_version", 1)
     if version not in (1, 2):
         raise ValueError("Unsupported forecast bundle version")
@@ -228,5 +228,5 @@ def load_forecast_data() -> tuple[pd.DataFrame, dict, pd.DataFrame, pd.DataFrame
         raise ValueError("Published metadata has a different weekly cutoff")
     if meta != _load_metadata():
         raise ValueError("Published metadata changed during the forecast read")
-    bundle, forecast, comparison = _forecast_records(bundle, weekly)
+    bundle, forecast, comparison = forecast_records(bundle, weekly)
     return weekly, bundle, forecast, comparison
