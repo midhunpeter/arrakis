@@ -9,9 +9,13 @@ standing_section = "Standing instructions"      # section of the prompts file ap
 superseded = { P8 = "E1, E2, E3", P9 = "O1, O2, O3", R1 = "A1, T1", R2 = "A1, A2" }
 # Order used by `run --next` and `--from/--to` (E2/E3, A1/T1, D1 may be repeated with --force).
 sequence = ["A1", "T1", "A2", "B1", "S1", "B2", "E1", "E2", "E3", "L1", "D1", "O1", "O2", "O3", "R3"]
-# Steps already completed by hand before the harness was installed. They count as done for `--next` and `depends_on`
-# (so the first step it runs is S1). `run <id> --force` still repeats one, e.g. A1/T1 again before D1.
-preset_done = ["A1", "T1", "A2", "B1"]
+# Steps completed outside the harness count as done for `--next` and `depends_on`.
+# Use `run <id> --force` to repeat a preset step.
+preset_done = [
+  "A1", "T1", "A2", "B1",
+  "P0", "P1", "P2", "P3", "P4a", "P4b", "P4c", "P5",
+  "P6a", "P6b", "P6c", "P6d", "P7",
+]
 
 prompts_file = "docs/CODEX_PROMPTS.md"          # legacy single-file setting (used only if prompts_files is absent)
 plan_file = "docs/PLAN.md"

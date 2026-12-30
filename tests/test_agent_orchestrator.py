@@ -740,7 +740,10 @@ def test_shipped_preset_matches_what_was_completed_by_hand():
     import tomllib
 
     S = tomllib.loads((ROOT / "tools" / "agent" / "plan.toml").read_text())["settings"]
-    assert S["preset_done"] == ["A1", "T1", "A2", "B1"]
-    assert all(i in S["sequence"] for i in S["preset_done"])
-    # presets must be a prefix of the sequence, so --next continues with the first step after them
-    assert S["sequence"][: len(S["preset_done"])] == S["preset_done"]
+    sequence_presets = ["A1", "T1", "A2", "B1"]
+    original_presets = "P0 P1 P2 P3 P4a P4b P4c P5 P6a P6b P6c P6d P7".split()
+    assert S["preset_done"] == sequence_presets + original_presets
+    # Presets in the active sequence form a prefix, so a fresh --next starts at S1.
+    sequence = S["sequence"]
+    assert [pid for pid in S["preset_done"] if pid in sequence] == sequence_presets
+    assert sequence[: len(sequence_presets) + 1] == [*sequence_presets, "S1"]

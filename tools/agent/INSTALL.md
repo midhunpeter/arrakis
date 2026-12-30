@@ -249,8 +249,8 @@ command. Commit any `plan.toml` edit afterwards.
 
 Open `tools/agent/plan.toml` and check these:
 
-1. **`preset_done = ["A1", "T1", "A2", "B1"]`.** These are the steps you finished by hand. They count as done for `--next`
-   and for `depends_on`. Add or remove ids if that is no longer true.
+1. **`preset_done`.** The original steps P0 through P7 and the sequence steps A1, T1, A2 and B1 count as done
+   for `--next` and `depends_on`. Update the list if your completed steps differ.
 2. **`base_gates`.** Must match commands that pass in your repo (step 3 proved the shipped ones do).
 3. **The pipeline gate.** Your standing instructions say to run the default pipeline with a temporary output directory so
    official results stay unchanged. I left it out because I do not know your pipeline's output option. Find it:

@@ -23,9 +23,9 @@ confirm decisions -> prerequisites/dependencies -> branch agent/<id> -> Codex ru
 5. `uv run pytest -q tests/test_agent_orchestrator.py tests/test_agent_cli.py`
 
 ## Daily use
-Steps A1, T1, A2 and B1 are preset as done in `plan.toml` (`preset_done`), so `run --next` starts at S1.
+The original steps P0 through P7 and the sequence steps A1, T1, A2 and B1 are preset as done in
+`plan.toml`. With no saved runs, `run --next` starts at S1.
 ```bash
-uv run python tools/agent/run_prompts.py mark-done P0 P1 P2 P3 P4a P4b P4c P5 P6a P6b P6c P6d P7
 uv run python tools/agent/run_prompts.py status
 uv run python tools/agent/run_prompts.py run A1 --dry-run     # shows scope, gates, dependencies, confirmation; runs nothing
 uv run python tools/agent/run_prompts.py run --next           # next unapproved step of the sequence (A1, T1, A2, B1, ...)
@@ -42,7 +42,7 @@ and answer: `a` approve, `r` reject (default), `f` feedback (Codex reruns with y
 | `prompts_files` | Merged in order; a later file overrides the same id (the updated `R3` replaces the old one) |
 | `superseded` | Original prompts replaced by the new set (P8, P9, R1, R2): hidden and not runnable |
 | `sequence` | Order for `--next` and `--from/--to` (A1 → T1 → A2 → B1 → S1 → B2 → E1 → E2 → E3 → L1 → D1 → O1 → O2 → O3 → R3) |
-| `preset_done` | Steps completed by hand before the harness existed (A1, T1, A2, B1): count as done, `--force` repeats them |
+| `preset_done` | Steps completed outside the harness. They count as done, and `--force` repeats them. |
 | `standing_section` | The prompts file's "Standing instructions" section is appended to every agent prompt and shown to the reviewer |
 | `plan_excerpts` | What the reviewer sees of the plan: the updated plan plus section 6 of the original |
 | `base_gates` | The three gates from the standing instructions (pytest with both extras, ruff check, ruff format) |
