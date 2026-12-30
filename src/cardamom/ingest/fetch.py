@@ -62,7 +62,13 @@ def fetch_page(page: int) -> str:
 
 
 def discover_new(
-    known: set[tuple], get_page: Callable[[int], str], max_pages: int
+    known: set[tuple],
+    get_page: Callable[[int], str],
+    max_pages: int,
+    *,
+    overlap_by: pd.Timestamp | None = None,
+    newest_at_least: pd.Timestamp | None = None,
+    as_of: pd.Timestamp | None = None,
 ) -> pd.DataFrame:
     """Stop once the date of the first known row has been fully scanned."""
     if not 1 <= max_pages <= HARD_PAGE_CAP:
@@ -82,6 +88,11 @@ def discover_new(
                 f"Auction page {number} layout changed: {error}"
             ) from error
         first_date = page.rows["date"].iloc[0]
+        if number == 1 and (
+            (newest_at_least is not None and first_date < newest_at_least)
+            or (as_of is not None and first_date > as_of)
+        ):
+            raise IngestionError("Archive newest date is outside the expected range")
         if (
             page.first_row != previous_serial + 1
             or (total_rows is not None and page.total_rows != total_rows)
@@ -101,7 +112,8 @@ def discover_new(
             if overlap_date is not None and date < overlap_date:
                 return pd.DataFrame.from_records(records, columns=STORE_COLUMNS)
             if key in known:
-                overlap_date = date
+                if overlap_by is None or date <= overlap_by:
+                    overlap_date = date
             elif key not in seen:
                 records.append(record)
                 seen.add(key)

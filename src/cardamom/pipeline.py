@@ -99,13 +99,23 @@ def _evaluate(weekly, models, step, legacy, verbose):
     return backtests, scores, calibrations
 
 
-def _score_and_stage(raw_path, models, plan, manifest, stage, verbose):
-    raw, repairs = load_raw_with_repairs(raw_path)
+def _score_and_stage(
+    raw_path, models, plan, manifest, stage, verbose, store_path, through, now
+):
+    raw, repairs = load_raw_with_repairs(raw_path, store_path=store_path)
     RAW_AUCTIONS.validate(raw)
+    if through is not None:
+        if raw.date.max() < through:
+            raise ValueError("Auction data does not reach the requested Sunday")
+        raw = raw[raw.date.le(through)]
+        source_rows = set(raw.index + 2)
+        repairs = [repair for repair in repairs if repair["row"] in source_rows]
     clean = clean_auctions(raw)
     CLEAN_AUCTIONS.validate(clean)
-    daily, weekly = daily_series(clean), weekly_series(clean)
+    daily, weekly = daily_series(clean), weekly_series(clean, through=through)
     WEEKLY_SERIES.validate(weekly)
+    if through is not None and (weekly.index[-1] != through or weekly.imputed.iloc[-1]):
+        raise ValueError("Requested Sunday has no observed weekly index")
     if verbose:
         print(
             f"data: {len(raw):,} raw rows, {len(clean):,} clean rows, {len(weekly)} weeks"
@@ -127,7 +137,10 @@ def _score_and_stage(raw_path, models, plan, manifest, stage, verbose):
         fc = split_forecast_table(weekly, models, calibrations["recent_3y"])
 
     validate_comparison(plan, weekly, backtests, reported, fc, calibrations)
-    if input_hashes(raw_path, models) != plan["inputs"]:
+    if (
+        input_hashes(raw_path, models, store_path=store_path, through=through)
+        != plan["inputs"]
+    ):
         raise ValueError("Input hashes changed during evaluation")
     clean.to_csv(stage / "auctions_clean.csv", index=False)
     daily.to_csv(stage / "daily.csv")
@@ -148,7 +161,7 @@ def _score_and_stage(raw_path, models, plan, manifest, stage, verbose):
         "run_id": manifest["run_id"],
         "manifest_version": manifest["version"],
         "status": "complete",
-        "generated_at": _now(),
+        "generated_at": now(),
         "as_of": manifest["as_of"],
         "data_through": str(weekly.index[-1].date()),
         "last_price": float(weekly.price.iloc[-1]),
@@ -280,6 +293,10 @@ def run(
     run_id=None,
     run_kind=None,
     replay_of=None,
+    results_dir=None,
+    store_path=None,
+    through=None,
+    clock=None,
 ):
     legacy = config.LEGACY if legacy is None else legacy
     kind = run_kind or (
@@ -289,14 +306,30 @@ def run(
         if (model_names or step != config.BACKTEST_STEP) and not legacy
         else "scheduled_refresh"
     )
-    if kind not in {"scheduled_refresh", "new_candidate", "deterministic_replay"}:
+    if kind not in {
+        "scheduled_refresh",
+        "new_candidate",
+        "deterministic_replay",
+        "offline_refresh",
+    }:
         raise ValueError("Unknown run kind")
     if (kind == "deterministic_replay") != bool(replay_of):
         raise ValueError("Deterministic replay requires --replay-of")
     if legacy and kind == "scheduled_refresh":
         kind = "legacy_reference"
+    if kind == "offline_refresh":
+        if (
+            legacy
+            or step != config.BACKTEST_STEP
+            or through is None
+            or store_path is None
+        ):
+            raise ValueError(
+                "Offline refresh requires the official comparison and a closed cutoff"
+            )
+    results_dir = config.RESULTS_DIR if results_dir is None else results_dir
     run_id = run_id or uuid4().hex
-    directory = run_directory(config.RESULTS_DIR, run_id)
+    directory = run_directory(results_dir, run_id)
     with run_lock(directory):
         return _run_locked(
             directory,
@@ -308,11 +341,27 @@ def run(
             step,
             legacy,
             verbose,
+            results_dir,
+            store_path,
+            through,
+            clock or _now,
         )
 
 
 def _run_locked(
-    directory, run_id, kind, replay_of, raw_path, model_names, step, legacy, verbose
+    directory,
+    run_id,
+    kind,
+    replay_of,
+    raw_path,
+    model_names,
+    step,
+    legacy,
+    verbose,
+    results_dir,
+    store_path,
+    through,
+    now,
 ):
     t0 = time.monotonic()
     manifest_path = directory / "manifest.json"
@@ -320,14 +369,30 @@ def _run_locked(
     source = None
     if replay_of:
         source = json.loads(
-            (run_directory(config.RESULTS_DIR, replay_of) / "manifest.json").read_text()
+            (run_directory(results_dir, replay_of) / "manifest.json").read_text()
         )
         if source["status"] != "complete":
             raise ValueError("Replay source must be a completed run")
     roster = _expected_roster(model_names, legacy)
+    requested = {
+        "roster": roster,
+        "raw": digest(Path(raw_path)) if kind == "offline_refresh" else str(raw_path),
+        "legacy": legacy,
+        "step": step,
+    }
     try:
         models = _evaluation_models(model_names, legacy)
-        plan = comparison_plan(raw_path, models, roster, step, legacy)
+        if kind == "offline_refresh" and [model.name for model in models] != roster:
+            raise ValueError("Actual model roster differs from planned comparison")
+        plan = comparison_plan(
+            raw_path,
+            models,
+            roster,
+            step,
+            legacy,
+            store_path=store_path,
+            through=through,
+        )
     except Exception as error:
         if not prior:
             save_manifest(
@@ -338,15 +403,10 @@ def _run_locked(
                     "run_id": run_id,
                     "kind": kind,
                     "replay_of": replay_of,
-                    "as_of": _now(),
+                    "as_of": now(),
                     "attempt": 1,
                     "plan": None,
-                    "requested": {
-                        "roster": roster,
-                        "raw": str(raw_path),
-                        "legacy": legacy,
-                        "step": step,
-                    },
+                    "requested": requested,
                 },
                 "failed",
                 error=f"{type(error).__name__}: {error}",
@@ -354,11 +414,7 @@ def _run_locked(
         raise
     if prior and (
         (prior["plan"] is not None and prior["plan"] != plan)
-        or (
-            prior["plan"] is None
-            and prior["requested"]
-            != {"roster": roster, "raw": str(raw_path), "legacy": legacy, "step": step}
-        )
+        or (prior["plan"] is None and prior["requested"] != requested)
         or prior["kind"] != kind
         or prior["replay_of"] != replay_of
     ):
@@ -372,7 +428,7 @@ def _run_locked(
         "run_id": run_id,
         "kind": kind,
         "replay_of": replay_of,
-        "as_of": prior["as_of"] if prior else source["as_of"] if source else _now(),
+        "as_of": prior["as_of"] if prior else source["as_of"] if source else now(),
         "attempt": prior["attempt"] + 1 if prior else 1,
         "plan": plan,
     }
@@ -391,7 +447,15 @@ def _run_locked(
         with tempfile.TemporaryDirectory(dir=directory) as scratch:
             stage = Path(scratch)
             outputs, reported, hashes = _score_and_stage(
-                raw_path, models, plan, manifest, stage, verbose
+                raw_path,
+                models,
+                plan,
+                manifest,
+                stage,
+                verbose,
+                store_path,
+                through,
+                now,
             )
             if source:
                 csv_hashes = {
@@ -406,11 +470,11 @@ def _run_locked(
                 }:
                     raise ValueError("Replay outputs differ from source")
             write_results(
-                config.RESULTS_DIR,
+                results_dir,
                 reported,
                 roster,
                 {**plan, "run_kind": kind},
-                _now(),
+                now(),
                 manifest=manifest,
                 model_parameters=plan["model_parameters"],
             )

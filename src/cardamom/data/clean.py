@@ -48,7 +48,7 @@ def load_raw(path: str | Path = config.RAW_FILE) -> pd.DataFrame:
 
 
 def load_raw_with_repairs(
-    path: str | Path = config.RAW_FILE,
+    path: str | Path = config.RAW_FILE, *, store_path: Path | None = None
 ) -> tuple[pd.DataFrame, list[dict]]:
     """Load auctions and retain any field repairs made by the export parser."""
     p = Path(path)
@@ -64,13 +64,15 @@ def load_raw_with_repairs(
     from ..ingest import parse_export
 
     raw, repairs = parse_export(p)
-    if p.resolve() != config.RAW_FILE.resolve():
-        return raw, repairs
+    if store_path is None:
+        if p.resolve() != config.RAW_FILE.resolve():
+            return raw, repairs
+        store_path = config.RAW_STORE_DIR
 
     from ..ingest.listing import REPAIRS_COLUMN
     from ..ingest.store import read_store
 
-    additions = read_store(config.RAW_STORE_DIR)
+    additions = read_store(store_path)
     if additions.empty:
         return raw, repairs
     for row, (date, auctioneer, details) in enumerate(

@@ -3,18 +3,42 @@
 import hashlib
 import io
 import json
+import os
 from numbers import Real
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from . import config
+from .eval.results import run_directory
 
 
-def _load_metadata() -> dict:
+def selected_snapshot(artifact_dir):
+    selection = json.loads((artifact_dir / "current.json").read_text())
+    run_id = selection["run_id"]
+    # Apply the existing run-ID path rules to a dashboard edition as well.
+    directory = artifact_dir / "snapshots" / run_directory(artifact_dir, run_id).name
+    raw = (directory / "meta.json").read_bytes()
+    meta = json.loads(raw)
+    if (
+        hashlib.sha256(raw).hexdigest() != selection["meta_sha256"]
+        or meta["run_id"] != run_id
+        or meta["status"] != "complete"
+    ):
+        raise ValueError("Dashboard selection does not match a completed snapshot")
+    return directory, meta
+
+
+def _dashboard_paths():
+    root = os.getenv("CARDAMOM_SNAPSHOT_DIR")
+    if root:
+        directory, meta = selected_snapshot(Path(root))
+        return directory, directory, meta
     if (config.ARTIFACT_DIR / ".publishing.json").exists():
         raise ValueError("A snapshot publication is incomplete")
-    return json.loads((config.ARTIFACT_DIR / "meta.json").read_text(encoding="utf-8"))
+    meta = json.loads((config.ARTIFACT_DIR / "meta.json").read_text(encoding="utf-8"))
+    return config.ARTIFACT_DIR, config.PROCESSED_DIR, meta
 
 
 def _snapshot_file(path, meta):
@@ -28,22 +52,27 @@ def _snapshot_file(path, meta):
     return io.BytesIO(data)
 
 
-def load_weekly_data() -> tuple[pd.DataFrame, dict]:
-    meta = _load_metadata()
+def _weekly(directory, meta):
     weekly = pd.read_csv(
-        _snapshot_file(config.PROCESSED_DIR / "weekly.csv", meta),
+        _snapshot_file(directory / "weekly.csv", meta),
         index_col="week_end",
         parse_dates=["week_end"],
     )
     if weekly.empty:
         raise ValueError("The weekly index has no rows.")
-    return weekly, meta
+    return weekly
+
+
+def load_weekly_data() -> tuple[pd.DataFrame, dict]:
+    _, directory, meta = _dashboard_paths()
+    return _weekly(directory, meta), meta
 
 
 def load_overview_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    weekly, meta = load_weekly_data()
+    _, directory, meta = _dashboard_paths()
+    weekly = _weekly(directory, meta)
     daily = pd.read_csv(
-        _snapshot_file(config.PROCESSED_DIR / "daily.csv", meta),
+        _snapshot_file(directory / "daily.csv", meta),
         index_col="date",
         parse_dates=["date"],
     )
@@ -52,17 +81,27 @@ def load_overview_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
 
 def load_auctioneer_data() -> tuple[pd.DataFrame, dict]:
     """Load auction rows whose short labels were assigned by the pipeline."""
-    meta = _load_metadata()
+    _, directory, meta = _dashboard_paths()
     auctions = pd.read_csv(
-        _snapshot_file(config.PROCESSED_DIR / "auctions_clean.csv", meta),
+        _snapshot_file(directory / "auctions_clean.csv", meta),
         parse_dates=["date"],
     )
     return auctions, meta
 
 
 def load_quality_report() -> pd.DataFrame:
+    artifacts, _, meta = _dashboard_paths()
+    return _quality_report(artifacts, meta)
+
+
+def load_quality_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    artifacts, processed, meta = _dashboard_paths()
+    return _weekly(processed, meta), _quality_report(artifacts, meta), meta
+
+
+def _quality_report(directory, meta):
     return pd.read_csv(
-        _snapshot_file(config.ARTIFACT_DIR / "data_quality.csv", _load_metadata()),
+        _snapshot_file(directory / "data_quality.csv", meta),
         dtype={
             "row": "Int64",
             "weeks": "Int64",
@@ -206,8 +245,9 @@ def forecast_records(bundle, weekly):
 
 
 def load_forecast_data() -> tuple[pd.DataFrame, dict, pd.DataFrame, pd.DataFrame]:
-    weekly, meta = load_weekly_data()
-    bundle = json.load(_snapshot_file(config.ARTIFACT_DIR / "forecast_page.json", meta))
+    artifacts, processed, meta = _dashboard_paths()
+    weekly = _weekly(processed, meta)
+    bundle = json.load(_snapshot_file(artifacts / "forecast_page.json", meta))
     if not isinstance(bundle, dict) or bundle.get("run_id") != meta.get("run_id"):
         raise ValueError("Forecast bundle and metadata have different run IDs")
     if meta.get("run_id"):
@@ -223,10 +263,10 @@ def load_forecast_data() -> tuple[pd.DataFrame, dict, pd.DataFrame, pd.DataFrame
                     f"Forecast bundle and run metadata disagree on {field}"
                 )
         for name in ("backtest.csv", "metrics.csv", "forecast.csv"):
-            _snapshot_file(config.ARTIFACT_DIR / name, meta)
+            _snapshot_file(artifacts / name, meta)
     if pd.Timestamp(meta.get("data_through")) != weekly.index[-1]:
         raise ValueError("Published metadata has a different weekly cutoff")
-    if meta != _load_metadata():
+    if artifacts == config.ARTIFACT_DIR and meta != _dashboard_paths()[2]:
         raise ValueError("Published metadata changed during the forecast read")
     bundle, forecast, comparison = forecast_records(bundle, weekly)
     return weekly, bundle, forecast, comparison

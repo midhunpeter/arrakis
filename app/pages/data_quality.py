@@ -7,7 +7,7 @@ from cardamom.analytics.data_quality import (
     quality_report_view,
     quality_totals,
 )
-from cardamom.dashboard_data import load_quality_report, load_weekly_data
+from cardamom.dashboard_data import load_quality_data
 
 SECTION_LABELS = {
     "summary": "Summary",
@@ -27,8 +27,7 @@ st.caption(
 )
 
 try:
-    weekly, meta = load_weekly_data()
-    report = load_quality_report()
+    weekly, report, meta = load_quality_data()
 except (FileNotFoundError, ValueError) as error:
     st.error(f"Data-quality artifacts are unavailable. {error}")
     st.stop()

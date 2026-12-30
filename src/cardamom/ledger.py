@@ -119,7 +119,9 @@ class Snapshot:
             or self.weekly.imputed.dtype != bool
         ):
             raise ValueError("Invalid weekly index or run cutoff")
-        self.replay = m["kind"] == "deterministic_replay" or bool(m.get("replay_of"))
+        self.replay = m["kind"] in {"deterministic_replay", "offline_refresh"} or bool(
+            m.get("replay_of")
+        )
 
     def _read(self, name):
         data = (self.path / name).read_bytes()

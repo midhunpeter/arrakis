@@ -36,7 +36,7 @@ def atomic_json(path, value):
         pending.unlink(missing_ok=True)
 
 
-def input_hashes(raw_path, models):
+def input_hashes(raw_path, models, *, store_path=None, through=None):
     raw = Path(raw_path).resolve()
     files = {
         "auction_source": raw,
@@ -45,14 +45,19 @@ def input_hashes(raw_path, models):
     packaged_labels = config.ROOT / "src/cardamom/data/auctioneers.csv"
     if packaged_labels.is_file():
         files["auctioneer_labels"] = packaged_labels
-    if raw == config.RAW_FILE.resolve() and raw.suffix.lower() not in {
-        ".csv",
-        ".xls",
-        ".xlsx",
-    }:
-        files.update(
-            {f"store/{p.name}": p for p in config.RAW_STORE_DIR.glob("*.parquet")}
-        )
+    if (
+        store_path is None
+        and raw == config.RAW_FILE.resolve()
+        and raw.suffix.lower()
+        not in {
+            ".csv",
+            ".xls",
+            ".xlsx",
+        }
+    ):
+        store_path = config.RAW_STORE_DIR
+    if store_path is not None and through is None:
+        files.update({f"store/{p.name}": p for p in store_path.glob("*.parquet")})
     for model in models:
         if isinstance(model, Chronos):
             files.update(
@@ -62,7 +67,18 @@ def input_hashes(raw_path, models):
                     if p.is_file() and ".cache" not in p.parts
                 }
             )
-    return {key: digest(path) for key, path in files.items()}
+    hashes = {key: digest(path) for key, path in files.items()}
+    if store_path is not None and through is not None:
+        from ..ingest.store import read_store
+
+        rows = read_store(store_path)
+        # Regrouping batches during a restore keeps the identity, including repairs.
+        closed = rows.loc[rows.date.le(through)] if not rows.empty else rows
+        canonical = closed.sort_values(list(closed.columns)).to_csv(
+            index=False, date_format="%Y-%m-%d"
+        )
+        hashes["store/closed-auctions"] = hashlib.sha256(canonical.encode()).hexdigest()
+    return hashes
 
 
 def parameters(model):
@@ -125,7 +141,9 @@ def code_identity():
     }
 
 
-def comparison_plan(raw_path, models, roster, step, legacy):
+def comparison_plan(
+    raw_path, models, roster, step, legacy, *, store_path=None, through=None
+):
     windows = config.BACKTEST_WINDOWS
     packages = [
         "pandas",
@@ -151,7 +169,9 @@ def comparison_plan(raw_path, models, roster, step, legacy):
     plan = {
         "code": code_identity(),
         "packages": versions,
-        "inputs": input_hashes(raw_path, models),
+        "inputs": input_hashes(
+            raw_path, models, store_path=store_path, through=through
+        ),
         "expected_roster": roster,
         "model_parameters": {m.name: parameters(m) for m in models},
         "legacy": legacy,
@@ -174,6 +194,8 @@ def comparison_plan(raw_path, models, roster, step, legacy):
         if legacy
         else "Positive skill and 75-85% coverage in both windows per horizon. Favorable DM reported separately. Rank by recent skill, longer skill, then name. Default to naive.",
     }
+    if through is not None:
+        plan["data_limit"] = through.date().isoformat()
     return json.loads(json.dumps(plan, allow_nan=False))
 
 
