@@ -177,7 +177,15 @@ def comparison_plan(raw_path, models, roster, step, legacy):
     return json.loads(json.dumps(plan, allow_nan=False))
 
 
-def validate_comparison(plan, weekly, backtests, reported, forecast, calibrations):
+def _check_keys(frame, expected):
+    import pandas as pd
+
+    keys = pd.MultiIndex.from_frame(frame[list(expected.names)])
+    if not keys.is_unique or not keys.sort_values().equals(expected.sort_values()):
+        raise ValueError("Incomplete or unexpected comparison keys")
+
+
+def validate_evaluation(plan, weekly, backtests, reported, calibrations):
     """Require the exact eligible pairs on the frozen origin grid for every model."""
     import numpy as np
     import pandas as pd
@@ -187,11 +195,6 @@ def validate_comparison(plan, weekly, backtests, reported, forecast, calibration
     names = plan["expected_roster"]
     horizons = range(1, plan["horizon"] + 1)
     pairs = pd.MultiIndex.from_product([names, horizons], names=["model", "h"])
-
-    def check_keys(frame, expected):
-        keys = pd.MultiIndex.from_frame(frame[list(expected.names)])
-        if not keys.is_unique or not keys.sort_values().equals(expected.sort_values()):
-            raise ValueError("Incomplete or unexpected comparison keys")
 
     def check_cases(frame, series, settings):
         first = backtest_start(series, **settings)
@@ -205,7 +208,7 @@ def validate_comparison(plan, weekly, backtests, reported, forecast, calibration
             if i + h < len(series) and observed[i + h]
             for name in names
         ]
-        check_keys(
+        _check_keys(
             frame,
             pd.MultiIndex.from_tuples(
                 cases, names=["origin", "target_week", "h", "model"]
@@ -214,18 +217,11 @@ def validate_comparison(plan, weekly, backtests, reported, forecast, calibration
         if not np.isfinite(frame[["pred_change", "actual_change"]]).all().all():
             raise ValueError("Incomplete point predictions")
 
-    check_keys(forecast, pairs)
-    if (
-        not np.isfinite(forecast[["price_med", "price_lo", "price_hi", "p_up"]])
-        .all()
-        .all()
-    ):
-        raise ValueError("Incomplete forecast")
     if set(backtests) != set(plan["windows"]) or set(reported.window) != set(backtests):
         raise ValueError("Incomplete evaluation windows")
     for window, settings in plan["windows"].items():
         scores = reported[reported.window.eq(window)]
-        check_keys(scores, pairs)
+        _check_keys(scores, pairs)
         bt = backtests[window]
         check_cases(bt, weekly, settings)
         if not plan["legacy"]:
@@ -240,3 +236,20 @@ def validate_comparison(plan, weekly, backtests, reported, forecast, calibration
                 or not scores.n.eq(scores.interval_n).all()
             ):
                 raise ValueError("Incomplete paired evaluation or calibration")
+
+
+def validate_comparison(plan, weekly, backtests, reported, forecast, calibrations):
+    import numpy as np
+    import pandas as pd
+
+    pairs = pd.MultiIndex.from_product(
+        [plan["expected_roster"], range(1, plan["horizon"] + 1)], names=["model", "h"]
+    )
+    _check_keys(forecast, pairs)
+    if (
+        not np.isfinite(forecast[["price_med", "price_lo", "price_hi", "p_up"]])
+        .all()
+        .all()
+    ):
+        raise ValueError("Incomplete forecast")
+    validate_evaluation(plan, weekly, backtests, reported, calibrations)

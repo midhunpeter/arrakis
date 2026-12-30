@@ -1,0 +1,13 @@
+window,origin,target_week,h,training_n,training_feature_n,fallback,phase
+recent_3y,2021-06-27,2021-07-04,1,228,228,missing_feature,calibration
+recent_3y,2021-06-27,2021-07-11,2,226,226,missing_feature,calibration
+recent_3y,2021-06-27,2021-07-18,3,224,224,missing_feature,calibration
+recent_3y,2021-06-27,2021-07-25,4,222,222,missing_feature,calibration
+recent_3y,2021-06-27,2021-08-01,5,220,220,missing_feature,calibration
+recent_3y,2021-06-27,2021-08-08,6,218,218,missing_feature,calibration
+recent_3y,2021-06-27,2021-08-15,7,217,217,missing_feature,calibration
+recent_3y,2021-06-27,2021-08-22,8,215,215,missing_feature,calibration
+recent_3y,2021-06-27,2021-08-29,9,213,213,missing_feature,calibration
+recent_3y,2021-06-27,2021-09-05,10,212,212,missing_feature,calibration
+recent_3y,2021-06-27,2021-09-12,11,211,211,missing_feature,calibration
+recent_3y,2021-06-27,2021-09-19,12,210,210,missing_feature,calibration
