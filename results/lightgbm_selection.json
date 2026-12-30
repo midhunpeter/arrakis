@@ -1,0 +1,54 @@
+{
+  "inputs": {
+    "auction_source": "b4e265181ed0584c501ef72ef925118e28b323db9f185c72f97776e958679905",
+    "auctioneer_labels": "7ffa7d2f8be11accd47e53bc34cae7f5009547266003f32132931b544f28fb30"
+  },
+  "selected": {
+    "lgbm": {
+      "run_id": "eaeb243b120e4dd085f24e3dd198c332",
+      "score": 0.24511586058924498,
+      "settings": {
+        "min_child_samples": 30,
+        "n_estimators": 60,
+        "num_leaves": 4
+      }
+    },
+    "lgbm_quantile": {
+      "run_id": "eaeb243b120e4dd085f24e3dd198c332",
+      "score": 0.08194110698350032,
+      "settings": {
+        "min_child_samples": 30,
+        "n_estimators": 60,
+        "num_leaves": 4
+      }
+    }
+  },
+  "start": "2019-01-01",
+  "target_before": "2020-01-01",
+  "trials": [
+    {
+      "run_id": "eaeb243b120e4dd085f24e3dd198c332",
+      "scores": {
+        "lgbm": 0.24511586058924498,
+        "lgbm_quantile": 0.08194110698350032
+      },
+      "settings": {
+        "min_child_samples": 30,
+        "n_estimators": 60,
+        "num_leaves": 4
+      }
+    },
+    {
+      "run_id": "61012a6b02a44d26be653d048a6d70c0",
+      "scores": {
+        "lgbm": 0.24854539857547683,
+        "lgbm_quantile": 0.08719679257037731
+      },
+      "settings": {
+        "min_child_samples": 20,
+        "n_estimators": 100,
+        "num_leaves": 8
+      }
+    }
+  ]
+}

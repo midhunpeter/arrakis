@@ -20,19 +20,23 @@ class DirectRegression(Forecaster):
         self.make_estimator = make_estimator
 
     def predict_path(self, weekly, horizon):
+        return self._predict_paths(weekly, horizon, [self.make_estimator])[:, 0]
+
+    def _predict_paths(self, weekly, horizon, estimators):
         feats = build_features(weekly)
         lp = np.log(weekly["price"])
         imp = weekly["imputed"].astype(float)
         x_last = feats.iloc[[-1]].fillna(0.0)
-        out = np.zeros(horizon)
+        out = np.zeros((horizon, len(estimators)))
         for h in range(1, horizon + 1):
             y = lp.shift(-h) - lp
             ok = y.notna() & feats.notna().all(axis=1) & ((imp + imp.shift(-h)) == 0)
             if ok.sum() < 60:  # too little history -> fall back to random walk
                 continue
-            est = self.make_estimator()
-            est.fit(feats[ok], y[ok])
-            out[h - 1] = float(est.predict(x_last)[0])
+            for column, make_estimator in enumerate(estimators):
+                est = make_estimator()
+                est.fit(feats[ok], y[ok])
+                out[h - 1, column] = float(est.predict(x_last)[0])
         return out
 
 

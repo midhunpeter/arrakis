@@ -76,6 +76,18 @@ Both report windows start after that comparison.
 uv run --locked --extra model-bakeoff python -m cardamom.pipeline --models naive ets arima theta
 ```
 
+The `lgbm` and `lgbm_quantile` forecasters use the same `model-bakeoff` extra.
+On macOS, the LightGBM wheel also needs the OpenMP runtime from `brew install libomp`.
+The [LightGBM report](docs/LIGHTGBM_REPORT.md) links the frozen configuration,
+trial log and the paired results. To reproduce the search and evaluation
+without publishing dashboard artifacts, use separate research output storage.
+
+```bash
+research_dir=$(mktemp -d)
+uv run --locked --extra model-bakeoff python -m cardamom.eval.lightgbm_bakeoff tune --results-dir "$research_dir"
+uv run --locked --extra model-bakeoff python -m cardamom.eval.lightgbm_bakeoff evaluate --results-dir "$research_dir"
+```
+
 ## What is in here
 | Path | Purpose |
 |---|---|

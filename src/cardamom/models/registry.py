@@ -5,6 +5,7 @@ from __future__ import annotations
 from .base import Forecaster
 from .baselines import Drift, Naive
 from .foundation import Chronos
+from .lightgbm import LightGBM, QuantileLightGBM
 from .ml import DirectRegression, Ensemble, _gbm, _ridge
 from .statistical import StatisticalForecaster
 
@@ -15,6 +16,8 @@ def get_models(names: list[str]) -> list[Forecaster]:
         "drift": lambda: Drift(),
         "ridge": lambda: DirectRegression("ridge", _ridge),
         "gbm": lambda: DirectRegression("gbm", _gbm),
+        "lgbm": LightGBM,
+        "lgbm_quantile": QuantileLightGBM,
         "ensemble": lambda: Ensemble(
             [DirectRegression("ridge", _ridge), DirectRegression("gbm", _gbm)]
         ),

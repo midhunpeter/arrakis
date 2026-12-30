@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from .. import config
 from ..models.foundation import Chronos
+from ..models.lightgbm import LightGBM
 from ..models.ml import DirectRegression, Ensemble
 from ..models.statistical import StatisticalForecaster
 
@@ -65,6 +66,8 @@ def input_hashes(raw_path, models):
 
 
 def parameters(model):
+    if isinstance(model, (LightGBM, StatisticalForecaster)):
+        return model.trial_parameters
     if isinstance(model, DirectRegression):
         estimator = model.make_estimator()
         steps = getattr(estimator, "steps", [(model.name, estimator)])
@@ -77,8 +80,6 @@ def parameters(model):
             "aggregation": "arithmetic_mean",
             "members": {m.name: parameters(m) for m in model.members},
         }
-    if isinstance(model, StatisticalForecaster):
-        return model.trial_parameters
     if isinstance(model, Chronos):
         return {
             "checkpoint": str(model.model_path),
@@ -137,6 +138,8 @@ def comparison_plan(raw_path, models, roster, step, legacy):
     ]
     if any(isinstance(m, StatisticalForecaster) for m in models):
         packages.append("statsforecast")
+    if any(isinstance(m, LightGBM) for m in models):
+        packages.append("lightgbm")
     if any(isinstance(m, Chronos) for m in models):
         packages.extend(["torch", "chronos-forecasting"])
     versions = {}
