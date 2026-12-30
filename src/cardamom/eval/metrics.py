@@ -104,7 +104,7 @@ def metrics(
     """Score a single evaluation window, comparing each model to naive on matched outcomes."""
     if weekly is not None:
         observed = weekly.index[~weekly["imputed"]]
-        bt = bt.loc[bt["target_week"].isin(observed)]
+        bt = bt.loc[bt["origin"].isin(observed) & bt["target_week"].isin(observed)]
     if legacy:
         return _point_metrics(bt)
 

@@ -91,14 +91,14 @@ def _week(rows):
 
 def test_weekly_is_volume_weighted_and_flags_gaps():
     rows = []
-    # weeks ending 11 Jan, 18 Jan (gap), 25 Jan, 1 Feb; last auction Sat 31 Jan -> final week complete
+    # Weeks ending 11 Jan, 18 Jan (gap), 25 Jan, and 1 Feb.
     rows += [
         ("2026-01-05", "A", 1, 100, 100, 0, 1, 1000),
         ("2026-01-07", "B", 1, 300, 300, 0, 1, 2000),
     ]
     rows += [("2026-01-19", "A", 1, 100, 100, 0, 1, 3000)]
     rows += [("2026-01-26", "A", 1, 100, 100, 0, 1, 3000)]
-    rows += [("2026-01-31", "A", 1, 100, 100, 0, 1, 3000)]
+    rows += [("2026-02-01", "A", 1, 100, 100, 0, 1, 3000)]
     w = _week(rows)
     assert np.isclose(
         w["price"].iloc[0], (1000 * 100 + 2000 * 300) / 400
@@ -117,3 +117,15 @@ def test_partial_last_week_dropped():
     ]  # Monday; week ends Sun 25 Jan -> unfinished
     w = _week(rows)
     assert w.index[-1] == pd.Timestamp("2026-01-18")
+
+
+def test_invalid_sale_date_can_confirm_week_completion():
+    weekly = _week(
+        [
+            ("2026-01-10", "A", 1, 100, 100, 0, 1, 1000),
+            ("2026-01-11", "A", 1, 100, 0, 0, 1, 3000),
+        ]
+    )
+    assert weekly.index.tolist() == [pd.Timestamp("2026-01-11")]
+    assert weekly["n_auctions"].tolist() == [1]
+    assert np.isclose(weekly["price"].iloc[0], 1000)

@@ -308,13 +308,15 @@ def test_seed_gap_features_at_common_observed_origins(seed_auctions, first, last
     gap = pd.date_range(first, last, freq="W-SUN")
     assert full.loc[gap, "imputed"].all()
     grid = pd.date_range("2020-01-05", "2021-12-31", freq="4W-SUN")
-    # The source sometimes ends on Friday. Use only weeks which both builds emit.
+    # When Sunday has no auctions, the first following auction date confirms
+    # the week has closed. Keep only prefixes ending at the selected origin.
     sides = [grid[grid < gap[0]][-3:], grid[grid > gap[-1]][:3]]
     for candidates in sides:
         compared = []
         for date in candidates:
-            prefix = rebuild(seed_auctions.loc[seed_auctions.date <= date])
-            if date in prefix.index and not prefix.at[date, "imputed"]:
+            confirmed = seed_auctions.loc[seed_auctions.date >= date, "date"].min()
+            prefix = rebuild(seed_auctions.loc[seed_auctions.date <= confirmed])
+            if prefix.index[-1] == date and not prefix.at[date, "imputed"]:
                 pd.testing.assert_series_equal(
                     build_features(prefix).loc[date], build_features(full).loc[date]
                 )

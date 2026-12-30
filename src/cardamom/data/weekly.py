@@ -38,13 +38,10 @@ def weekly_series(
         np.nan
     )
 
-    # Drop an unfinished final week (e.g. data ends on a Monday).
-    last_date = v["date"].max()
-    if last_date < wk.index[-1] - pd.Timedelta(days=1):
-        wk = wk.iloc[:-1]
-
-    wk = wk.loc[start:].copy()
-    if wk["price"].iloc[0] != wk["price"].iloc[0]:  # NaN at the start
+    # The input must reach the week-ending date, even if that day's rows
+    # do not qualify for the price index.
+    wk = wk.loc[start : clean["date"].max()].copy()
+    if wk.empty or pd.isna(wk["price"].iloc[0]):
         raise ValueError(f"No auction data in the first week after {start}")
     wk["imputed"] = wk["price"].isna()
     wk["price"] = np.exp(np.log(wk["price"]).interpolate(limit_area="inside"))

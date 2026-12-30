@@ -75,9 +75,9 @@ def test_metrics_score_matched_naive_losses_quantiles_coverage_and_direction():
 
 
 def test_metrics_exclude_imputed_targets_even_if_supplied_to_the_scorer():
-    weekly = synthetic_weekly(5, imputed_at=(3,))
+    weekly = synthetic_weekly(5, imputed_at=(4,))
     bt = _paired_forecasts(weekly)
-    imputed_target = bt["target_week"].eq(weekly.index[3])
+    imputed_target = bt["target_week"].eq(weekly.index[-1])
     bt.loc[imputed_target, ["actual_change", "pred_change", *QUANTILES]] = 1000
 
     result = metrics(bt, weekly=weekly)
