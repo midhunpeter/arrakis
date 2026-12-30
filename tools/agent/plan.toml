@@ -44,8 +44,8 @@ agent_timeout = 3600
 review_timeout = 900
 
 # The coding agent. Prompt is sent on stdin; {last_message_file} receives its final message.
-# VERIFY THESE FLAGS with `codex exec --help`; they are the harness author's best knowledge, untested.
-agent_cmd = ["codex", "exec", "--full-auto", "--output-last-message", "{last_message_file}", "-"]
+# Codex CLI 0.180.0 uses automatic approval review with the workspace-write sandbox.
+agent_cmd = ["codex", "exec", "--approve-for-me", "--output-last-message", "{last_message_file}", "-"]
 
 # The reviewer. Prefer a DIFFERENT model from the coder so blind spots are not shared.
 # Option A (same vendor, read-only sandbox):
