@@ -18,6 +18,28 @@ For local dashboard inspection, set `CARDAMOM_SNAPSHOT_DIR` to the absolute path
 
 The cutoff is the most recent Sunday that has closed in Asia/Kolkata. A scan must reconcile pagination through the stored overlap and show that the archive reaches that cutoff. Auctions in an open week are saved privately. The next valid edition uses closed-week rows, the official backtest settings and the same gate. A stale source, parser failure or invalid candidate leaves the last complete edition selected. The fixture scan establishes continuity of the captured pages. Detecting an auction the source omitted requires independent source evidence.
 
+## Weekly digest and alert previews
+
+After the fixture refresh, point the digest at the same dashboard selection:
+
+```sh
+CARDAMOM_SNAPSHOT_DIR="$rehearsal_dir/private/artifacts" UV_OFFLINE=1 \
+  uv run --locked --extra dashboard --extra model-bakeoff python -m cardamom.digest \
+  --state "$rehearsal_dir/private" --now 2026-12-15T11:00:00+05:30 --horizon 4
+```
+
+The default forecast horizon is four weeks. The Markdown digest goes to stdout, and new alert previews go to stderr. The same command with `--now 2026-12-22T11:00:00+05:30` simulates a stale-snapshot failure on stderr and exits with status 1. With no `--now`, the command uses the current time. The preview checks the latest closed Sunday in Asia/Kolkata and requires a completed run generated between that week's close and preview time. Mixed or missing artifacts, an imputed cutoff, or missing latest supply block the preview. Missing bounds or coverage at the selected horizon allow a digest with unavailable fields and suppress all market alerts. Observed coverage outside the promotion range is reported alongside the historical range.
+
+| Rule | Eligibility and threshold |
+| --- | --- |
+| Weekly move | Compare two adjacent observed Sunday prices. The absolute simple return must exceed 8%, up or down. Exactly ±8% is excluded, allowing for floating-point round-off. |
+| High price crossing | Require at least 52 observed prices strictly before the current week. The preceding calendar week must be observed and at or below the prior 90th percentile. The current price must be strictly above that same threshold. A downward crossing or a price that stays above the threshold produces no alert. |
+| High volatility | Require 13 adjacent observed weekly log returns (14 observed prices) and at least 52 valid prior rolling estimates. Alert when the current sample standard deviation exceeds the prior 80th percentile. Equality produces no alert. |
+
+Percentiles use linear interpolation over eligible history before the current week. Imputed or missing weeks break adjacency and are omitted from percentile samples. The digest's 1-, 4-, 13- and 52-week price changes use observed prices at exact calendar endpoints. An unavailable endpoint makes that change unavailable.
+
+The cooldown is one preview per rule per weekly cutoff, including retries and revised run IDs. Each cutoff can trigger anew. Keep `market-alert-previews/` under the private rehearsal state to retain deduplication across invocations. The atomic markers record local preview claims before printing and stay separate from any ledger. An interruption after a claim can suppress that preview on retry. The command performs no network requests or delivery.
+
 ## Publication and private storage proposal
 
 | Option | Operational trade-off |
