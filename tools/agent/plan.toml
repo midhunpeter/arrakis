@@ -1,0 +1,252 @@
+# Per-prompt manifest for tools/agent/run_prompts.py. Edit freely; paths are relative to the repo root.
+# Glob syntax: * (no slash), ** (any depth).
+
+[settings]
+# Prompt files are merged in order; a later file overrides an earlier one with the same id (here: R3).
+prompts_files = ["docs/CODEX_PROMPTS.md", "docs/CODEX_PROMPTS_UPDATED.MD"]
+standing_section = "Standing instructions"      # section of the prompts file appended to every agent prompt
+# Original prompts replaced by the updated set: hidden from list/run.
+superseded = { P8 = "E1, E2, E3", P9 = "O1, O2, O3", R1 = "A1, T1", R2 = "A1, A2" }
+# Order used by `run --next` and `--from/--to` (E2/E3, A1/T1, D1 may be repeated with --force).
+sequence = ["A1", "T1", "A2", "B1", "S1", "B2", "E1", "E2", "E3", "L1", "D1", "O1", "O2", "O3", "R3"]
+# Steps already completed by hand before the harness was installed. They count as done for `--next` and `depends_on`
+# (so the first step it runs is S1). `run <id> --force` still repeats one, e.g. A1/T1 again before D1.
+preset_done = ["A1", "T1", "A2", "B1"]
+
+prompts_file = "docs/CODEX_PROMPTS.md"          # legacy single-file setting (used only if prompts_files is absent)
+plan_file = "docs/PLAN.md"
+# What the reviewer sees of the plan: the updated plan (whole file, capped) plus the original evaluation protocol (sec. 6).
+plan_excerpts = [
+  { file = "docs/PLAN_UPDATED_GOAL.MD", max_chars = 14000 },
+  { file = "docs/PLAN.md", sections = ["6"], max_chars = 7000 },
+]
+
+# Gates every step must pass (from the updated standing instructions).
+base_gates = [
+  "uv run --locked --extra dashboard --extra model-bakeoff pytest -q",
+  "uv run --locked ruff check .",
+  "uv run --locked ruff format --check .",
+]
+# The standing instructions also require running the default pipeline with a TEMPORARY output directory.
+# Add a gate like the line below once you know your pipeline's output-directory option; {tmp} becomes a fresh temp dir:
+#   "uv run --locked python -m cardamom.pipeline --output-dir {tmp}"
+
+default_allow = ["src/**", "tests/**", "scripts/**", "pyproject.toml", "uv.lock", "README.md"]
+# Files no step may touch unless the prompt lists them under allow_protected.
+protected = [
+  "data/raw/**", "docs/PLAN.md", "docs/PLAN_UPDATED_GOAL.MD", "docs/PLAN_UPDATED_GOAL.md",
+  "docs/CODEX_PROMPTS.md", "docs/CODEX_PROMPTS_UPDATED.MD", "docs/CODEX_PROMPTS_UPDATED.md",
+  "docs/baseline/**", "tools/agent/**", "AGENTS.md",
+]
+max_fix_attempts = 1
+diff_char_limit = 60000
+agent_timeout = 3600
+review_timeout = 900
+
+# The coding agent. Prompt is sent on stdin; {last_message_file} receives its final message.
+# VERIFY THESE FLAGS with `codex exec --help`; they are the harness author's best knowledge, untested.
+agent_cmd = ["codex", "exec", "--full-auto", "--output-last-message", "{last_message_file}", "-"]
+
+# The reviewer. Prefer a DIFFERENT model from the coder so blind spots are not shared.
+# Option A (same vendor, read-only sandbox):
+#   ["codex", "exec", "--sandbox", "read-only", "--output-last-message", "{last_message_file}", "-"]
+# Option B (Claude Code CLI in print mode; prompt on stdin, answer on stdout):
+#   ["claude", "-p"]
+# Leave empty ([]) to skip the review and approve everything by hand.
+reviewer_cmd = []
+
+# Refactor safety net (only prompts with baseline = true). ADJUST to your repo or ignore if no prompt uses it.
+baseline_cmd = "uv run --locked python -m cardamom.pipeline"
+baseline_pairs = [
+  ["data/processed/weekly.csv", "docs/baseline/weekly.csv"],
+  ["artifacts/metrics.csv", "docs/baseline/metrics.csv"],
+  ["artifacts/forecast.csv", "docs/baseline/forecast.csv"],
+]
+
+[prompts.P0]
+allow = []                      # read-only task: any file change is a violation
+human_required = false
+
+[prompts.P1]
+allow = ["pyproject.toml", "uv.lock", ".github/**", "src/**", "tests/**", "scripts/**", "README.md", "AGENTS.md",
+         "ruff.toml", ".gitignore", ".python-version", "requirements*.txt", "app/**", "data/processed/.gitkeep", "artifacts/.gitkeep"]
+allow_protected = ["AGENTS.md"]
+baseline = true
+human_required = true
+note = "Pure refactor: behaviour and numbers must not change."
+
+[prompts.P2]
+allow = ["src/**", "tests/**", "pyproject.toml", "uv.lock", "data/reference/**", "README.md"]
+baseline = true
+human_required = true
+note = "Validation and reporting only; cleaning behaviour and the weekly series must stay identical."
+
+[prompts.P3]
+allow = ["src/**", "tests/**", "pyproject.toml", "uv.lock", "data/raw/store/**", "README.md"]
+allow_protected = ["data/raw/store/**"]
+prerequisites = ["ls tests/fixtures/*.html"]
+prereq_hint = "Save page 1 and page 2 of the price list as HTML into tests/fixtures/ (see the prompt's 'Before this prompt')."
+human_required = true
+note = "No live network calls in tests or during development. Raw seed file stays untouched."
+
+[prompts.P4a]
+allow = ["app/**", "src/**", "tests/**", "pyproject.toml", "uv.lock", "README.md"]
+human_required = false
+
+[prompts.P4b]
+allow = ["app/**", "src/**", "tests/**", "pyproject.toml", "uv.lock", "README.md"]
+human_required = false
+
+[prompts.P4c]
+allow = ["app/**", "src/**", "tests/**", "data/reference/**", "pyproject.toml", "uv.lock", "README.md"]
+human_required = false
+
+[prompts.P5]
+allow = ["src/**", "tests/**", "results/**", "scripts/**", "pyproject.toml", "uv.lock", "README.md"]
+human_required = true
+evidence = ["results/trials.csv", "results/metrics/*.csv"]
+note = "Defines the evaluation protocol. Check metric definitions, DM test details and that legacy numbers are reproducible."
+
+[prompts.P6a]
+allow = ["src/**", "tests/**", "results/**", "scripts/**", "pyproject.toml", "uv.lock"]
+human_required = true
+evidence = ["results/trials.csv", "results/metrics/*.csv"]
+note = "Hyperparameters chosen on data before 2023-01-01 only. Every configuration tried appears in trials.csv."
+
+[prompts.P6b]
+allow = ["src/**", "tests/**", "results/**", "scripts/**", "pyproject.toml", "uv.lock"]
+human_required = true
+evidence = ["results/trials.csv", "results/metrics/*.csv"]
+note = "At most about 20 tuning configurations, all logged. A failure to beat naive must be reported plainly."
+
+[prompts.P6c]
+allow = ["src/cardamom/models/foundation.py", "src/cardamom/config.py", "src/cardamom/eval/**", "tests/**",
+         "scripts/eval_chronos.py", "results/**", "pyproject.toml", "uv.lock", ".gitignore"]
+depends_on = ["P5"]
+prerequisites = ["test -f models_cache/chronos-bolt-small/config.json", "uv run python -c 'import torch, chronos'"]
+prereq_hint = "Download the weights and install the optional extras first (see the prompt's 'Before this prompt')."
+human_required = true
+evidence = ["results/trials.csv", "results/metrics/*.csv"]
+note = "chronos-bolt-small only, zero-shot, no tuning, one trial row. Offline load from the local path."
+
+[prompts.P6d]
+allow = ["docs/MODEL_REPORT.md"]
+human_required = false
+expect_files = ["docs/MODEL_REPORT.md"]
+evidence = ["results/trials.csv"]
+note = "Report must be built from results/ files only; if nothing passes the gate it must say so."
+
+[prompts.P7]
+allow = ["src/**", "app/**", "tests/**", "results/**", "pyproject.toml", "uv.lock"]
+human_required = true
+note = "Implements the promotion gate. Verify the gate cannot be bypassed and the headline chart cannot use a failing model."
+
+# ====================== updated prompt set (docs/CODEX_PROMPTS_UPDATED.MD) ======================
+# Allowed paths are inferred from what each prompt says it produces. `results/**` is allowed only for steps whose job is
+# to append trials/metrics. If a step needs another path, you will see a scope failure: widen `allow` here and rerun.
+
+[prompts.A1]
+allow = []                                   # read-only review: any file change is a violation
+skip_base_gates = true
+human_required = true
+evidence = ["results/trials.csv", "results/metrics/*.csv", "artifacts/forecast_page.json", "artifacts/meta.json"]
+note = "Read-only audit from saved evidence. The full severity table is in the agent's last message. Check it reproduces 264 metric rows and 0/120 challenger passes or explains the gap, and separates proven defects from risks."
+
+[prompts.T1]
+allow = ["tests/**", "docs/**"]
+depends_on = ["A1"]
+human_required = true
+note = "Tests only. A real failing case must be isolated for a separate fix, not fixed here, and affected comparisons blocked. No test may be weakened to accommodate leakage."
+
+[prompts.A2]
+allow = ["src/**", "tests/**", "docs/**"]
+depends_on = ["T1"]
+confirm = "A2 records the research focus horizon. The prompt defaults to 4 weeks unless you supply another decision horizon. Do you accept 4 weeks, or have you already decided another horizon (then edit the prompt first)?"
+human_required = true
+note = "Manifest and replay tooling only. Previous runs must stay readable and unchanged; no scoring runs, so results/** must not change. Check seed parity if code was refactored."
+
+[prompts.B1]
+allow = ["src/**", "app/**", "tests/**", "artifacts/**", "docs/**"]
+depends_on = ["A2"]
+human_required = true
+note = "No change to scoring, the gate or the residual method. No fitting and no reading results/ inside the app. Per-horizon gating, exact no-demonstrated-edge badge, coverage shown with counts."
+
+[prompts.S1]
+allow = ["src/**", "tests/**", "docs/**", "scripts/**"]
+depends_on = ["B1"]
+confirm = "S1 defines the weekly issue deadline and timezone. Have you decided them (and where the ledger will live)? This step builds the ledger tooling only; issuing the first real record is a separate decision of yours."
+human_required = true
+note = "Must not create real ledger records or enable any schedule. Fake-clock tests for no early settlement, idempotency, revisions cannot rewrite history, replays never counted."
+
+[prompts.B2]
+allow = ["src/**", "tests/**", "results/**", "docs/**"]
+depends_on = ["A2"]
+expect_files = ["results/calibration_comparison.csv"]
+human_required = true
+evidence = ["results/calibration_comparison.csv", "results/trials.csv", "results/metrics/*.csv"]
+note = "One frozen hypothesis, research-only; production, gate and P(up) unchanged; strict calibration cutoff; show all failures; stop after the comparison."
+
+[prompts.E1]
+allow = ["src/**", "tests/**", "results/**", "docs/**"]
+depends_on = ["A2"]
+expect_files = ["results/ablation.csv"]
+confirm = "E1 evaluates one arrivals feature at the focus horizon recorded in A2. Is the focus horizon final (decided from your use case, not from results)?"
+human_required = true
+evidence = ["results/ablation.csv", "results/trials.csv", "results/metrics/*.csv"]
+note = "Paired arms on identical training cases and scored keys; one group only; keep for research only if both focus-horizon deltas are positive; never promote from a subset. Consider also asking for a paired test of the delta vs the parent."
+
+[prompts.E2]
+allow = ["src/cardamom/exog/**", "src/cardamom/config.py", "tests/**", "docs/**"]
+depends_on = ["A2"]
+confirm = "E2 reads local files in data/external/ (with source/release notes). Have you placed the external series you want considered? If none qualify the step will document the deferral and stop that branch."
+human_required = true
+note = "Loader and as-of interface only; no model evaluation. As-of semantics: late release, exact cutoff, revision, missing week, stale observation; mutating later releases cannot change earlier rows."
+
+[prompts.E3]
+allow = ["src/**", "tests/**", "results/**", "docs/**"]
+depends_on = ["E1", "E2"]
+expect_files = ["results/ablation.csv"]
+human_required = true
+evidence = ["results/ablation.csv", "results/trials.csv", "results/metrics/*.csv"]
+note = "One verified E2 loader, one frozen feature, no stacking or lag scans; at most two external groups in this round; defer if history cannot support both windows."
+
+[prompts.L1]
+allow = ["src/**", "tests/**", "results/**", "docs/**", "scripts/**", "pyproject.toml", "uv.lock"]
+human_required = true
+evidence = ["results/trials.csv", "results/metrics/*.csv"]
+note = "May legitimately change nothing if the LightGBM comparison already exists (then it must report the run IDs). One frozen configuration each, deterministic seed, no tuning, no follow-up search, published roster unchanged."
+
+[prompts.D1]
+allow = ["docs/PREDICTION_REVIEW.md"]
+depends_on = ["A2"]
+expect_files = ["docs/PREDICTION_REVIEW.md"]
+confirm = "D1 should use fresh evidence. Have you repeated A1 and T1 for any code paths that changed since they last ran (use --force to repeat them)?"
+human_required = true
+evidence = ["results/trials.csv", "results/ablation.csv", "results/metrics/*.csv", "artifacts/forecast_page.json"]
+note = "Built from saved results and settled records only; must state plainly if nothing passes and close with continue/defer/stop. Prospective results reported separately; say so if none matured. Do not alter the gate or treat retrospective wins as fresh proof."
+
+[prompts.O1]
+allow = ["src/**", "tests/**", "scripts/**", "jobs/**", "docs/**"]
+depends_on = ["S1"]
+human_required = true
+note = "Offline rehearsal only: fixtures, fake clock, temporary storage. No deployment or publishing. One writer, idempotent retries, atomic snapshot selection."
+
+[prompts.O2]
+allow = ["src/**", "tests/**", "scripts/**", "docs/**", "config/**"]
+depends_on = ["B1"]
+human_required = true
+note = "Dry-run rules and artifact-only digest. No network, no LLM, no real sends; alerts suppressed on stale or incomplete inputs."
+
+[prompts.O3]
+allow = [".github/**", "src/**", "tests/**", "scripts/**", "jobs/**", "config/**", "docs/**"]
+depends_on = ["O1", "O2", "D1"]
+confirm = "O3 needs decisions that only you can make: host, private state store, publication target, timezone, issue deadline, model roster, recipient and channel, plus confirmation that the source site's access rules allow automation. Have you made them and do you authorise PREPARING (not activating) disabled workflows?"
+human_required = true
+note = "Workflows must be prepared disabled; nothing activated, deployed or sent without explicit authorisation. The 14-day unattended observation cannot be completed by simulation: it must be reported as pending until real dated evidence exists."
+
+[prompts.R3]
+allow = ["README.md", "AGENTS.md", "docs/**"]
+allow_protected = ["AGENTS.md"]
+depends_on = ["D1"]
+human_required = true
+note = "Documentation only. Original plan, prompts, historic results and baseline stay intact; mark proposals, deferred sources and pending deployment explicitly; report unresolved contradictions."
