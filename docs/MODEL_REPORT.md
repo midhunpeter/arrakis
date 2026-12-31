@@ -1,11 +1,19 @@
 # Cardamom forecast model report
 
+**Historical comparison.** The passes below use the coverage estimates recorded by the earlier
+bake-off. The later M6 run reproduced the ETS point scores and froze residual bands before each
+reporting window. Recent held-out coverage at the former passing horizons (7, 8, 10 and 12 weeks)
+was 94.74%, 92.11%, 94.59% and 94.59%, above the 85% ceiling in each case. M6 has zero challenger
+passes. The saved Forecast page uses the M6 bundle and shows naive plus a historical risk band
+at every horizon. [M6 metrics](../results/metrics/aa65facb701b4403b149887aa70d721b.csv) ·
+[Forecast bundle](../artifacts/forecast_page.json) · [D1 review](PREDICTION_REVIEW.md#production-artifact)
+
 Data through **13 December 2026**. The comparison covers horizons 1–12 in both reporting windows.
 The ten-model bake-off supplies its model rows and the naive benchmark. The Chronos run supplies the Chronos rows. Its naive results match the bake-off benchmark at every horizon. [Bake-off metrics](../results/metrics/fbc897b11f3743a5b59cb71bda4cb89e.csv) · [Chronos metrics](../results/metrics/56b3076a4ab947e1b6cdc66ff939d490.csv)
 
 ## Configurations tried
 
-**20 distinct model/configuration pairs** were recorded in **34 trial rows** across **11 runs**. A distinct pair uses the model name and the parsed configuration JSON, with key order and run ID ignored. This includes naive comparator runs. Excluding naive, the log contains **18 distinct pairs** across **24 rows**. [Trial log](../results/trials.csv)
+At the time of this report, **20 distinct model/configuration pairs** were recorded in **34 trial rows** across **11 runs**. A distinct pair uses the model name and the parsed configuration JSON, with key order and run ID ignored. This includes naive comparator runs. Excluding naive, that inventory contains **18 distinct pairs** across **24 rows**. [Trial log](../results/trials.csv) · [Later D1 inventory](PREDICTION_REVIEW.md#cutoff-and-run-inventory)
 
 | Stage | Trial rows | Distinct model/configuration pairs |
 |---|---:|---:|
@@ -14,7 +22,7 @@ The ten-model bake-off supplies its model rows and the naive benchmark. The Chro
 
 ## Promotion gate
 
-**ETS passes the recorded-metrics gate at 7, 8, 10, and 12 weeks.** All other challengers have zero passing horizons.
+**ETS passed the gate on the coverage estimates archived by this bake-off at 7, 8, 10, and 12 weeks.** All other challengers had zero passing horizons in this comparison.
 
 Section 6 requires positive skill, DM significance or consistent positive skill across windows, and calibrated bands. This report applies the project’s P7 interpretation of positive skill in both windows and 80% band coverage within five percentage points of nominal in both windows, including the endpoints. For the DM screen, significance means a two-sided p-value below 0.05 in a window with positive skill. Positive skill in both windows satisfies the consistency alternative. Coverage is the walk-forward estimate stored in the results. All checks use the unrounded CSV values. [Section 6](PLAN.md#6-evaluation-protocol-and-the-promotion-gate) · [P7 calibration rule](CODEX_PROMPTS.md#p7-probabilistic-outputs-promotion-gate-forecast-page-m6)
 
@@ -322,4 +330,4 @@ Skill is the reduction in mean absolute log error relative to naive, expressed a
 
 ## Conclusion
 
-ETS clears the gate at four horizons, with gains of less than 0.001 percentage point over naive. At every other horizon the plan calls for naive with a risk band and the label ‘no demonstrated edge’.
+The earlier coverage estimates gave ETS four passes with gains of less than 0.001 percentage point over naive. The held-out M6 gate now selects naive with a historical risk band and the label “no demonstrated edge” at all 12 horizons. [D1 comparison](PREDICTION_REVIEW.md#research-decisions-against-m6)

@@ -18,6 +18,35 @@ For local dashboard inspection, set `CARDAMOM_SNAPSHOT_DIR` to the absolute path
 
 The cutoff is the most recent Sunday that has closed in Asia/Kolkata. A scan must reconcile pagination through the stored overlap and show that the archive reaches that cutoff. Auctions in an open week are saved privately. The next valid edition uses closed-week rows, the official backtest settings and the same gate. A stale source, parser failure or invalid candidate leaves the last complete edition selected. The fixture scan establishes continuity of the captured pages. Detecting an auction the source omitted requires independent source evidence.
 
+## Inspect and exercise the ledger
+
+Use a separate SQLite file to replay the fixture issue and inspect the ledger. These commands
+read the archived `naive` and `momentum` forecasts under `private/results/`. `inspect` exports
+the ledger as JSON. `inspect --prospective` returns an empty array because replays are excluded
+from prospective scoring.
+
+```sh
+fixture_run=$(uv run --locked --offline --extra dashboard --extra model-bakeoff python -c \
+  'import json, sys; from pathlib import Path; print(json.loads(Path(sys.argv[1]).read_text())["run_id"])' \
+  "$rehearsal_dir/private/artifacts/current.json")
+ledger_local() {
+  uv run --locked --offline --extra dashboard --extra model-bakeoff python -m cardamom.ledger \
+    --db "$rehearsal_dir/ledger-demo.sqlite3" --results "$rehearsal_dir/private/results" "$@"
+}
+ledger_local issue --origin 2026-12-13 --run-id "$fixture_run" --replay
+ledger_local inspect
+ledger_local inspect --prospective
+```
+
+For an eligible live issue, the ledger expects a completed official `scheduled_refresh`
+snapshot for that Sunday before the exclusive Tuesday noon deadline in Asia/Kolkata.
+Pass reviewed, completed research runs with `--research-run-id` on a live issue. Use
+`ledger_local settle --run-id <run_id>` with later data vintages in availability order to
+preserve the first eligible observed outcome. Passing the fixture run ID to `settle` exits
+with status 2 and reports `A replay cannot provide prospective outcomes`. Live integration
+remains pending. [Ledger CLI](../src/cardamom/ledger.py) ·
+[D1 prospective evidence](PREDICTION_REVIEW.md#prospective-matched-results)
+
 ## Weekly digest and alert previews
 
 After the fixture refresh, point the digest at the same dashboard selection:
@@ -47,4 +76,4 @@ The cooldown is one preview per rule per weekly cutoff, including retries and re
 | Git data branch | A commit can carry a complete edition, and a reader pinned to its commit SHA can reproduce it. Frequent binary and CSV updates increase repository history and checkout cost. Publication also needs a writer that can update the branch ref. |
 | Versioned release artifact | Each approved run can be a single immutable bundle with a manifest and file hashes. A reader can verify the whole download before selecting it. Rollback selects an earlier verified version. The host needs artifact retention and a way to retrieve and atomically select a version. |
 
-Use versioned release artifacts for the reviewed dashboard bundle. Keep raw batches, the S1 database and private run and attempt history in an access-controlled, encrypted, versioned object store. Back up SQLite consistently to a new object and store it with immutable Parquet batches and a checksummed checkpoint manifest. Update the private checkpoint pointer conditionally only after verifying the new checkpoint, and keep previous versions for restore. A scheduler would need a single writer or a fenced lease across runners. The rehearsal uses a local filesystem lock and atomic rename and covers process interruption. The production storage backend, host-loss durability, credentials and retention policy require separate verification.
+The proposal uses versioned release artifacts for the reviewed dashboard bundle and an access-controlled, encrypted, versioned object store for raw batches, the S1 database and private run and attempt history. It calls for consistent SQLite backups, immutable Parquet batches, a checksummed checkpoint manifest, and a conditional pointer update after verification. Retain previous versions for restore and use a single writer or fenced lease across scheduled runners. The rehearsal uses a local filesystem lock and atomic rename and covers process interruption. The production storage backend, host-loss durability, credentials and retention policy require separate verification. Deployment and delivery remain pending. [Operations runbook](OPERATIONS_RUNBOOK.md)
